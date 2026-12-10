@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Stream Deck</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #090b12; color: #eef1f8; font-family: system-ui, Roboto, sans-serif; overflow: hidden; user-select: none; }
+  body::before { content: ""; position: fixed; inset: -20%; background: radial-gradient(40% 50% at 20% 15%, rgba(139,123,255,.25), transparent 70%), radial-gradient(35% 45% at 85% 90%, rgba(45,212,191,.12), transparent 70%); }
+  .wrap { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  .keys { display: grid; grid-template-columns: repeat(3, 54px); gap: 10px; margin-bottom: 30px; }
+  .keys i { height: 54px; border-radius: 14px; background: var(--c); opacity: .25; animation: blink 1.8s infinite; box-shadow: 0 8px 20px -8px var(--c); }
+  .keys i:nth-child(1) { --c: #8b7bff; } .keys i:nth-child(2) { --c: #2dd4bf; animation-delay: .15s; } .keys i:nth-child(3) { --c: #f472b6; animation-delay: .3s; }
+  .keys i:nth-child(4) { --c: #a3e635; animation-delay: .45s; } .keys i:nth-child(5) { --c: #60a5fa; animation-delay: .6s; } .keys i:nth-child(6) { --c: #fb923c; animation-delay: .75s; }
+  @keyframes blink { 0%, 100% { opacity: .2; transform: scale(.96); } 30% { opacity: 1; transform: scale(1); } }
+  h1 { margin: 0 0 10px; font-size: 28px; letter-spacing: -.02em; }
+  p { margin: 0; color: #8b93a7; line-height: 1.6; max-width: 560px; font-size: 16px; }
+  .state { margin-top: 24px; font-size: 14px; color: #c4c9d6; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); padding: 9px 16px; border-radius: 99px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; margin-right: 8px; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity: .3; } }
+  .btn { margin-top: 22px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: #eef1f8; font: inherit; font-weight: 650; font-size: 15px; padding: 12px 20px; border-radius: 14px; }
+  .btn.primary { background: #8b7bff; border-color: transparent; color: #fff; }
+  .pair { display: none; margin-top: 22px; background: #121522; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 20px 22px; width: min(440px, 100%); box-sizing: border-box; text-align: left; }
+  .pair.show { display: block; }
+  .pair label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8b93a7; margin: 12px 0 6px; }
+  .pair input { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px; color: #fff; font: inherit; font-size: 18px; outline: none; }
+  .pair input:focus { border-color: #8b7bff; }
+  .pair input.pin { letter-spacing: .3em; font-size: 24px; font-weight: 700; text-align: center; }
+  .pair .row { display: flex; gap: 10px; margin-top: 16px; }
+  .pair .row .btn { margin: 0; flex: 1; }
+  .err { color: #fda4af; font-size: 14px; margin-top: 10px; min-height: 18px; }
+  .found { font-size: 13px; color: #8b93a7; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="keys"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>Connexion au PC…</h1>
+  <p>Branche la tablette au PC en USB, ou reste sur le même Wi-Fi que le PC.<br>Le serveur Stream Deck démarre tout seul avec Windows.</p>
+  <div class="state"><span class="dot"></span><span id="st">Recherche du PC</span></div>
+  <button class="btn" id="openPair">Connexion Wi-Fi avec un code</button>
+  <div class="pair" id="pair">
+    <div style="font-weight:700;font-size:17px">Appairer en Wi-Fi</div>
+    <div style="color:#8b93a7;font-size:14px;margin-top:4px;line-height:1.5">Sur le PC : Stream Deck → Réglages → « Code d'appairage ».</div>
+    <label>Adresse du PC</label>
+    <input id="ip" inputmode="decimal" placeholder="192.168.1.…">
+    <div class="found" id="found"></div>
+    <label>Code à 6 chiffres</label>
+    <input id="pin" class="pin" inputmode="numeric" maxlength="6" placeholder="••••••">
+    <div class="err" id="err"></div>
+    <div class="row"><button class="btn" id="cancel">Annuler</button><button class="btn primary" id="go">Appairer</button></div>
+  </div>
+</div>
+<script>
+  const PORT = 47800;
+  const USB = 'http://127.0.0.1:' + PORT + '/';
+  const A = window.AndroidDeck;
+  const $ = id => document.getElementById(id);
+  let n = 0, pairing = false;
+
+  function wifi() { try { return JSON.parse((A && A.getWifi()) || 'null'); } catch (e) { return null; } }
+
+  function ping(base, token) {
+    const ctl = new AbortController();
+    setTimeout(() => ctl.abort(), 1500);
+    return fetch(base + 'api/ping' + (token ? '?t=' + encodeURIComponent(token) : ''), { cache: 'no-store', signal: ctl.signal })
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+  }
+
+  function go(url, label) {
+    $('st').textContent = label;
+    location.replace(url);
+  }
+
+  async function tryConnect() {
+    if (pairing) { setTimeout(tryConnect, 1500); return; }
+    n++;
+    // 1) USB (adb reverse)
+    const u = await ping(USB);
+    if (u) return go(USB, 'Connecté en USB à ' + u.host);
+    // 2) Wi-Fi avec le jeton reçu lors d'une connexion USB ou d'un appairage
+    const w = wifi();
+    if (w && w.token) {
+      for (const ip of w.ips || []) {
+        const base = 'http://' + ip + ':' + (w.port || PORT) + '/';
+        const r = await ping(base, w.token);
+        if (r && r.auth) return go(base + '?t=' + encodeURIComponent(w.token), 'Connecté en Wi-Fi à ' + r.host);
+        if (r && !r.auth) { $('st').textContent = 'Le PC a refusé la connexion Wi-Fi : rebranche en USB ou utilise un code'; }
+      }
+    }
+    // 3) de temps en temps, on cherche le PC sur le réseau (son adresse a pu changer)
+    if (A && A.discover && n % 3 === 1) A.discover();
+    if (!$('st').textContent.startsWith('Le PC a refusé')) {
+      $('st').textContent = (w && w.token ? 'Recherche du PC en USB et en Wi-Fi…' : 'Recherche du PC en USB…') + ' (essai ' + n + ')';
+    }
+    setTimeout(tryConnect, 1500);
+  }
+
+  // réponse de la recherche Wi-Fi (DiscoverTask.java)
+  window.onDiscover = function (txt) {
+    let list = [];
+    try { list = JSON.parse(txt); } catch (e) { }
+    if (!list.length) return;
+    const pc = list[0];
+    if (!$('ip').value) $('ip').value = pc.ip;
+    $('found').textContent = 'PC trouvé : ' + pc.host + ' (' + pc.ip + ')';
+    const w = wifi();
+    if (w && w.token && (w.ips || []).indexOf(pc.ip) !== 0) {
+      w.ips = [pc.ip].concat((w.ips || []).filter(x => x !== pc.ip));
+      A.saveWifi(JSON.stringify(w));
+    }
+  };
+
+  // résultat de l'appairage (PairTask.java)
+  window.onPair = function (txt) {
+    const r = JSON.parse(txt);
+    $('go').disabled = false;
+    if (r.ok) { pairing = false; $('pair').classList.remove('show'); $('st').textContent = 'Appairé ! Connexion…'; }
+    else $('err').textContent = r.error || 'Échec';
+  };
+
+  $('openPair').onclick = () => { pairing = true; $('pair').classList.add('show'); $('openPair').style.display = 'none'; if (A && A.discover) A.discover(); };
+  $('cancel').onclick = () => { pairing = false; $('pair').classList.remove('show'); $('openPair').style.display = ''; };
+  $('go').onclick = () => {
+    const ip = $('ip').value.trim(), pin = $('pin').value.trim();
+    if (!/^\d{6}$/.test(pin)) { $('err').textContent = 'Le code fait 6 chiffres'; return; }
+    if (!ip) { $('err').textContent = 'Indique l’adresse du PC'; return; }
+    $('err').textContent = ''; $('go').disabled = true;
+    A.pair(ip, pin);
+  };
+  if (!A) $('openPair').style.display = 'none';
+  tryConnect();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# configuration et état propres à chaque PC
+/config.json
+/config.json.bak
+/config.*.json
+/state.json
+/tabaudio.json
+# secret : jeton d'appairage Wi-Fi
+/secret.json
+# journaux
+*.log
+__pycache__/
+# appli Android : fichiers compilés, clé de signature, APK
+/android/build/
+*.keystore
+*.jks
+*.apk
+*.idsig
+# outils téléchargés à part
+/sdk/
+/scrcpy/
+/platform-tools/
+/LISEZMOI.md

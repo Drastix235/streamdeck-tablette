@@ -1,0 +1,567 @@
+{
+ "settings": {
+  "cols": 6,
+  "rows": 3,
+  "showStats": true,
+  "accent": "#8b7bff",
+  "labels": true,
+  "haptics": true,
+  "wallpaper": "aurora",
+  "wifi": true
+ },
+ "pages": [
+  {
+   "id": "home",
+   "name": "Accueil",
+   "buttons": [
+    {
+     "id": "k001",
+     "label": "Navigateur",
+     "icon": {
+      "type": "svg",
+      "value": "globe"
+     },
+     "color": "#1d4ed8",
+     "action": {
+      "type": "url",
+      "url": "https://www.google.com"
+     }
+    },
+    {
+     "id": "k002",
+     "label": "Discord",
+     "icon": {
+      "type": "svg",
+      "value": "chat"
+     },
+     "color": "#5865f2",
+     "action": {
+      "type": "launch",
+      "target": "discord://"
+     }
+    },
+    {
+     "id": "k003",
+     "label": "Spotify",
+     "icon": {
+      "type": "svg",
+      "value": "music"
+     },
+     "color": "#15803d",
+     "action": {
+      "type": "launch",
+      "target": "spotify:"
+     }
+    },
+    {
+     "id": "k004",
+     "label": "Steam",
+     "icon": {
+      "type": "svg",
+      "value": "manette"
+     },
+     "color": "#1e3a5f",
+     "action": {
+      "type": "launch",
+      "target": "steam://open/main"
+     }
+    },
+    {
+     "id": "k005",
+     "label": "YouTube",
+     "icon": {
+      "type": "svg",
+      "value": "video"
+     },
+     "color": "#b91c1c",
+     "action": {
+      "type": "url",
+      "url": "https://www.youtube.com"
+     }
+    },
+    {
+     "id": "k006",
+     "label": "Volume",
+     "widget": "volume",
+     "color": "#4f46e5"
+    },
+    {
+     "id": "k007",
+     "label": "Fichiers",
+     "icon": {
+      "type": "svg",
+      "value": "folder"
+     },
+     "color": "#b45309",
+     "action": {
+      "type": "launch",
+      "target": "explorer.exe"
+     }
+    },
+    {
+     "id": "k008",
+     "label": "Calculatrice",
+     "icon": {
+      "type": "svg",
+      "value": "grid"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "launch",
+      "target": "calc.exe"
+     }
+    },
+    {
+     "id": "k009",
+     "label": "Bloc-notes",
+     "icon": {
+      "type": "svg",
+      "value": "pencil"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "launch",
+      "target": "notepad.exe"
+     }
+    },
+    {
+     "id": "k010",
+     "label": "Gestionnaire",
+     "icon": {
+      "type": "svg",
+      "value": "activity"
+     },
+     "color": "#be123c",
+     "action": {
+      "type": "hotkey",
+      "keys": "ctrl+shift+esc"
+     }
+    },
+    {
+     "id": "k011",
+     "label": "Verrouiller",
+     "icon": {
+      "type": "svg",
+      "value": "lock"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "system",
+      "op": "lock"
+     }
+    },
+    {
+     "id": "k012",
+     "label": "Micro",
+     "icon": {
+      "type": "svg",
+      "value": "mic"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "mic",
+      "mute": "toggle"
+     },
+     "toggle": {
+      "source": "mic",
+      "label": "Micro coupé",
+      "icon": {
+       "type": "svg",
+       "value": "mic-off"
+      },
+      "color": "#b91c1c"
+     }
+    },
+    {
+     "id": "k013",
+     "label": "Lecture en cours",
+     "widget": "media",
+     "span": 2,
+     "color": "#1e293b"
+    },
+    null,
+    {
+     "id": "k014",
+     "label": "Précédent",
+     "icon": {
+      "type": "svg",
+      "value": "prev"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "media",
+      "key": "prev"
+     }
+    },
+    {
+     "id": "k015",
+     "label": "Lecture",
+     "icon": {
+      "type": "svg",
+      "value": "playpause"
+     },
+     "color": "#15803d",
+     "action": {
+      "type": "media",
+      "key": "playpause"
+     }
+    },
+    {
+     "id": "k016",
+     "label": "Suivant",
+     "icon": {
+      "type": "svg",
+      "value": "next"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "media",
+      "key": "next"
+     }
+    },
+    {
+     "id": "k017",
+     "label": "Son",
+     "icon": {
+      "type": "svg",
+      "value": "vol-up"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "volume",
+      "mute": "toggle"
+     },
+     "toggle": {
+      "source": "muted",
+      "label": "Son coupé",
+      "icon": {
+       "type": "svg",
+       "value": "mute"
+      },
+      "color": "#b91c1c"
+     }
+    }
+   ]
+  },
+  {
+   "id": "edit",
+   "name": "Raccourcis",
+   "buttons": [
+    {
+     "label": "Bureau",
+     "icon": {
+      "type": "svg",
+      "value": "monitor"
+     },
+     "color": "#0e7490",
+     "action": {
+      "type": "hotkey",
+      "keys": "win+d"
+     },
+     "id": "pcozmby"
+    },
+    {
+     "label": "Capture",
+     "icon": {
+      "type": "svg",
+      "value": "scissors"
+     },
+     "color": "#7c3aed",
+     "action": {
+      "type": "hotkey",
+      "keys": "win+shift+s"
+     },
+     "id": "w6dfaol"
+    },
+    null,
+    {
+     "label": "Presse-papiers",
+     "icon": {
+      "type": "svg",
+      "value": "list"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "hotkey",
+      "keys": "win+v"
+     },
+     "id": "a6j3qj0"
+    },
+    {
+     "label": "Emoji",
+     "icon": {
+      "type": "emoji",
+      "value": "😀"
+     },
+     "color": "#a16207",
+     "action": {
+      "type": "hotkey",
+      "keys": "win+."
+     },
+     "id": "j8bp3f0"
+    },
+    {
+     "label": "Rechercher",
+     "icon": {
+      "type": "svg",
+      "value": "search"
+     },
+     "color": "#4338ca",
+     "action": {
+      "type": "hotkey",
+      "keys": "win+s"
+     },
+     "id": "wa78czp"
+    },
+    {
+     "label": "Changer fenêtre",
+     "icon": {
+      "type": "svg",
+      "value": "layers"
+     },
+     "color": "#4338ca",
+     "action": {
+      "type": "hotkey",
+      "keys": "alt+tab"
+     },
+     "id": "yl8myqf"
+    },
+    {
+     "label": "Vue des tâches",
+     "icon": {
+      "type": "svg",
+      "value": "grid"
+     },
+     "color": "#4338ca",
+     "action": {
+      "type": "hotkey",
+      "keys": "win+tab"
+     },
+     "id": "1icy058"
+    },
+    {
+     "label": "Nouvel onglet",
+     "icon": {
+      "type": "svg",
+      "value": "plus"
+     },
+     "color": "#0e7490",
+     "action": {
+      "type": "hotkey",
+      "keys": "ctrl+t"
+     },
+     "id": "gvnijno"
+    },
+    {
+     "label": "Fermer onglet",
+     "icon": {
+      "type": "svg",
+      "value": "x"
+     },
+     "color": "#0e7490",
+     "action": {
+      "type": "hotkey",
+      "keys": "ctrl+w"
+     },
+     "id": "h6iscdv"
+    },
+    {
+     "label": "Rouvrir onglet",
+     "icon": {
+      "type": "svg",
+      "value": "refresh"
+     },
+     "color": "#0e7490",
+     "action": {
+      "type": "hotkey",
+      "keys": "ctrl+shift+t"
+     },
+     "id": "da77wmc"
+    },
+    {
+     "id": "tabaudio",
+     "label": "Son tablette",
+     "icon": {
+      "value": "headphones",
+      "type": "svg"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "tabaudio",
+      "mode": "toggle"
+     },
+     "toggle": {
+      "label": "Son tablette → PC",
+      "color": "#7c3aed",
+      "source": "tabaudio"
+     }
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "id": "system",
+   "name": "Système",
+   "buttons": [
+    {
+     "label": "CPU",
+     "widget": "cpu",
+     "color": "#16213a",
+     "action": {
+      "type": "hotkey",
+      "keys": "ctrl+shift+esc"
+     },
+     "id": "kzvzizk"
+    },
+    {
+     "label": "GPU",
+     "widget": "gpu",
+     "color": "#16213a",
+     "id": "l1qqvm4"
+    },
+    {
+     "label": "Heure",
+     "widget": "clock",
+     "color": "#16213a",
+     "id": "61ezt03",
+     "span": 2
+    },
+    {
+     "label": "Temp. GPU",
+     "widget": "gputemp",
+     "color": "#16213a",
+     "id": "xj7sd9y"
+    },
+    {
+     "label": "RAM",
+     "widget": "ram",
+     "color": "#16213a",
+     "id": "4qwsatm"
+    },
+    {
+     "label": "Volume",
+     "widget": "volume",
+     "color": "#16213a",
+     "id": "19aucil"
+    },
+    {
+     "label": "Paramètres",
+     "icon": {
+      "type": "svg",
+      "value": "gear"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "system",
+      "op": "settings"
+     },
+     "id": "umicpl1"
+    },
+    {
+     "label": "Terminal",
+     "icon": {
+      "type": "svg",
+      "value": "terminal"
+     },
+     "color": "#111827",
+     "action": {
+      "type": "command",
+      "cmd": "start powershell"
+     },
+     "id": "hotqdkv"
+    },
+    {
+     "label": "Bloc-notes",
+     "icon": {
+      "type": "app"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "launch",
+      "target": "shell:AppsFolder\\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"
+     },
+     "id": "sakeyuz"
+    },
+    {
+     "label": "Calculatrice",
+     "icon": {
+      "type": "app"
+     },
+     "color": "#334155",
+     "action": {
+      "type": "launch",
+      "target": "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+     },
+     "id": "fldhlz8"
+    },
+    {
+     "label": "Éteindre écran",
+     "icon": {
+      "type": "svg",
+      "value": "eye-off"
+     },
+     "color": "#1e293b",
+     "action": {
+      "type": "system",
+      "op": "screen_off"
+     },
+     "id": "sm2b5uv"
+    },
+    {
+     "label": "Vider corbeille",
+     "icon": {
+      "type": "svg",
+      "value": "trash"
+     },
+     "color": "#9f1239",
+     "action": {
+      "type": "system",
+      "op": "empty_bin"
+     },
+     "confirm": true,
+     "id": "7g0lstp"
+    },
+    {
+     "label": "Veille",
+     "icon": {
+      "type": "svg",
+      "value": "moon"
+     },
+     "color": "#312e81",
+     "action": {
+      "type": "system",
+      "op": "sleep"
+     },
+     "confirm": true,
+     "id": "zhiz4ns"
+    },
+    null,
+    null,
+    null,
+    {
+     "id": "media2",
+     "label": "Lecture en cours",
+     "widget": "media",
+     "color": "#16213a"
+    },
+    {
+     "label": "Retour",
+     "icon": {
+      "type": "svg",
+      "value": "back"
+     },
+     "color": "#1e293b",
+     "action": {
+      "type": "back"
+     },
+     "id": "h6qlx5l"
+    }
+   ]
+  }
+ ]
+}

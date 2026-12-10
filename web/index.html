@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c13">
+<title>Stream Deck</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="stats">
+    <div class="stat" data-k="cpu">
+      <canvas class="spark"></canvas>
+      <div class="stat-top"><span class="stat-label">CPU</span><span class="stat-sub" data-f="name"></span></div>
+      <div class="stat-value"><b data-f="v">–</b><small>%</small></div>
+      <div class="cores" data-f="cores"></div>
+    </div>
+    <div class="stat" data-k="gpu">
+      <canvas class="spark"></canvas>
+      <div class="stat-top"><span class="stat-label">GPU</span><span class="stat-sub" data-f="name"></span></div>
+      <div class="stat-value"><b data-f="v">–</b><small>%</small><span class="chip" data-f="temp"></span></div>
+      <div class="stat-line"><span data-f="info"></span></div>
+      <div class="bar"><i data-f="bar"></i></div>
+    </div>
+    <div class="stat" data-k="ram">
+      <canvas class="spark"></canvas>
+      <div class="stat-top"><span class="stat-label">RAM</span><span class="stat-sub" data-f="name"></span></div>
+      <div class="stat-value"><b data-f="v">–</b><small>%</small></div>
+      <div class="stat-line"><span data-f="info"></span></div>
+      <div class="bar"><i data-f="bar"></i></div>
+    </div>
+    <div class="stat" data-k="net">
+      <canvas class="spark"></canvas>
+      <div class="stat-top"><span class="stat-label">Réseau</span><span class="stat-sub" data-f="name"></span></div>
+      <div class="net-rows">
+        <div><span class="arrow down">↓</span><b data-f="down">–</b></div>
+        <div><span class="arrow up">↑</span><b data-f="up">–</b></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="deck"><div id="grid"></div></main>
+
+  <footer id="bar">
+    <nav id="tabs"></nav>
+    <div id="clock"><b></b><span></span></div>
+    <div class="bar-actions">
+      <button id="btnEdit" class="round" title="Modifier les touches"></button>
+      <button id="btnSettings" class="round" title="Réglages"></button>
+    </div>
+  </footer>
+</div>
+
+<div id="offline" hidden>
+  <div class="offline-card">
+    <div class="spinner"></div>
+    <h2>Connexion au PC…</h2>
+    <p>Vérifie le câble USB ou le Wi-Fi, et que le serveur Stream Deck tourne sur le PC.</p>
+  </div>
+</div>
+<div id="modal-root"></div>
+<div id="toast"></div>
+
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
