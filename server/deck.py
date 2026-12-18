@@ -8,6 +8,7 @@
   ou code à 6 chiffres), et répond à la découverte UDP sur le port 47802
 Lancer avec pythonw.exe pour ne pas avoir de fenêtre.
 """
+import ctypes
 import hmac
 import json
 import logging
@@ -27,7 +28,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WEB = os.path.join(ROOT, "web")
 CONFIG = os.path.join(ROOT, "config.json")
-DEFAULT_CONFIG = os.path.join(HERE, "default_config.json")
+# Touches par défaut en français si Windows est en français, en anglais sinon.
+try:
+    FRENCH = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x0C
+except AttributeError:
+    FRENCH = False
+DEFAULT_CONFIG = os.path.join(HERE, "default_config.json" if FRENCH else "default_config_en.json")
 SECRET_FILE = os.path.join(ROOT, "secret.json")
 STATE_FILE = os.path.join(ROOT, "state.json")
 PORT = 47800

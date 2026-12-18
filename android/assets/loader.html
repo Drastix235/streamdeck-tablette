@@ -58,6 +58,32 @@
   const $ = id => document.getElementById(id);
   let n = 0, pairing = false;
 
+  // Langue : français si la tablette est en français, anglais sinon.
+  const EN = !/^fr/i.test(navigator.language || 'en');
+  const L = (fr, en) => EN ? en : fr;
+  const STATIC_EN = {
+    "Connexion au PC…": "Connecting to PC…",
+    "Branche la tablette au PC en USB, ou reste sur le même Wi-Fi que le PC.": "Plug the tablet into the PC over USB, or stay on the same Wi-Fi as the PC.",
+    "Le serveur Stream Deck démarre tout seul avec Windows.": "The Stream Deck server starts by itself with Windows.",
+    "Recherche du PC": "Looking for the PC",
+    "Connexion Wi-Fi avec un code": "Connect over Wi-Fi with a code",
+    "Appairer en Wi-Fi": "Pair over Wi-Fi",
+    "Sur le PC : Stream Deck → Réglages → « Code d'appairage ».": "On the PC: Stream Deck → Settings → “Pairing code”.",
+    "Adresse du PC": "PC address",
+    "Code à 6 chiffres": "6-digit code",
+    "Annuler": "Cancel",
+    "Appairer": "Pair"
+  };
+  if (EN) {
+    document.documentElement.lang = 'en';
+    const w = document.createTreeWalker(document.querySelector('.wrap'), NodeFilter.SHOW_TEXT);
+    for (let t; (t = w.nextNode());) { const en = STATIC_EN[t.data.trim()]; if (en) t.data = en; }
+  }
+  // Messages d'appairage envoyés par le serveur ou PairTask.java (en français).
+  const SERVER_EN = { 'Refusé': 'Refused', 'PC injoignable à ': "Can't reach the PC at ", 'Code incorrect': 'Wrong code',
+    'Aucun code actif : affiche-en un dans les réglages sur le PC': 'No active code: show one in the settings on the PC' };
+  const srv = m => EN ? Object.entries(SERVER_EN).reduce((t, [fr, en]) => t.replace(fr, en), m) : m;
+
   function wifi() { try { return JSON.parse((A && A.getWifi()) || 'null'); } catch (e) { return null; } }
 
   function ping(base, token) {
@@ -75,23 +101,24 @@
   async function tryConnect() {
     if (pairing) { setTimeout(tryConnect, 1500); return; }
     n++;
+    let refused = false;
     // 1) USB (adb reverse)
     const u = await ping(USB);
-    if (u) return go(USB, 'Connecté en USB à ' + u.host);
+    if (u) return go(USB, L('Connecté en USB à ', 'Connected over USB to ') + u.host);
     // 2) Wi-Fi avec le jeton reçu lors d'une connexion USB ou d'un appairage
     const w = wifi();
     if (w && w.token) {
       for (const ip of w.ips || []) {
         const base = 'http://' + ip + ':' + (w.port || PORT) + '/';
         const r = await ping(base, w.token);
-        if (r && r.auth) return go(base + '?t=' + encodeURIComponent(w.token), 'Connecté en Wi-Fi à ' + r.host);
-        if (r && !r.auth) { $('st').textContent = 'Le PC a refusé la connexion Wi-Fi : rebranche en USB ou utilise un code'; }
+        if (r && r.auth) return go(base + '?t=' + encodeURIComponent(w.token), L('Connecté en Wi-Fi à ', 'Connected over Wi-Fi to ') + r.host);
+        if (r && !r.auth) { refused = true; $('st').textContent = L('Le PC a refusé la connexion Wi-Fi : rebranche en USB ou utilise un code', 'The PC refused the Wi-Fi connection: plug in over USB or use a code'); }
       }
     }
     // 3) de temps en temps, on cherche le PC sur le réseau (son adresse a pu changer)
     if (A && A.discover && n % 3 === 1) A.discover();
-    if (!$('st').textContent.startsWith('Le PC a refusé')) {
-      $('st').textContent = (w && w.token ? 'Recherche du PC en USB et en Wi-Fi…' : 'Recherche du PC en USB…') + ' (essai ' + n + ')';
+    if (!refused) {
+      $('st').textContent = (w && w.token ? L('Recherche du PC en USB et en Wi-Fi…', 'Looking for the PC over USB and Wi-Fi…') : L('Recherche du PC en USB…', 'Looking for the PC over USB…')) + L(' (essai ', ' (attempt ') + n + ')';
     }
     setTimeout(tryConnect, 1500);
   }
@@ -103,7 +130,7 @@
     if (!list.length) return;
     const pc = list[0];
     if (!$('ip').value) $('ip').value = pc.ip;
-    $('found').textContent = 'PC trouvé : ' + pc.host + ' (' + pc.ip + ')';
+    $('found').textContent = L('PC trouvé : ', 'PC found: ') + pc.host + ' (' + pc.ip + ')';
     const w = wifi();
     if (w && w.token && (w.ips || []).indexOf(pc.ip) !== 0) {
       w.ips = [pc.ip].concat((w.ips || []).filter(x => x !== pc.ip));
@@ -115,16 +142,16 @@
   window.onPair = function (txt) {
     const r = JSON.parse(txt);
     $('go').disabled = false;
-    if (r.ok) { pairing = false; $('pair').classList.remove('show'); $('st').textContent = 'Appairé ! Connexion…'; }
-    else $('err').textContent = r.error || 'Échec';
+    if (r.ok) { pairing = false; $('pair').classList.remove('show'); $('st').textContent = L('Appairé ! Connexion…', 'Paired! Connecting…'); }
+    else $('err').textContent = srv(r.error || '') || L('Échec', 'Failed');
   };
 
   $('openPair').onclick = () => { pairing = true; $('pair').classList.add('show'); $('openPair').style.display = 'none'; if (A && A.discover) A.discover(); };
   $('cancel').onclick = () => { pairing = false; $('pair').classList.remove('show'); $('openPair').style.display = ''; };
   $('go').onclick = () => {
     const ip = $('ip').value.trim(), pin = $('pin').value.trim();
-    if (!/^\d{6}$/.test(pin)) { $('err').textContent = 'Le code fait 6 chiffres'; return; }
-    if (!ip) { $('err').textContent = 'Indique l’adresse du PC'; return; }
+    if (!/^\d{6}$/.test(pin)) { $('err').textContent = L('Le code fait 6 chiffres', 'The code has 6 digits'); return; }
+    if (!ip) { $('err').textContent = L('Indique l’adresse du PC', "Enter the PC's address"); return; }
     $('err').textContent = ''; $('go').disabled = true;
     A.pair(ip, pin);
   };

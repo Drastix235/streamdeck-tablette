@@ -11,6 +11,54 @@ const store = {
   set(k, v) { try { localStorage.setItem('deck.' + k, JSON.stringify(v)); } catch { } },
 };
 
+/* Langue : français si l'appareil est en français, anglais sinon. L(français, anglais) choisit le texte. */
+const EN = !/^fr/i.test(navigator.language || 'en');
+const L = (fr, en) => EN ? en : fr;
+const LOCALE = !EN ? 'fr-FR' : /^en/i.test(navigator.language) ? navigator.language : 'en-US';
+
+/* ---------- textes fixes de index.html (écrits en français) ---------- */
+const STATIC_EN = {
+  "Réseau": "Network",
+  "Modifier les touches": "Edit keys",
+  "Réglages": "Settings",
+  "Connexion au PC…": "Connecting to PC…",
+  "Vérifie le câble USB ou le Wi-Fi, et que le serveur Stream Deck tourne sur le PC.": "Check the USB cable or Wi-Fi, and that the Stream Deck server is running on the PC."
+};
+/** Traduit les textes et attributs d'une page écrite en français. */
+function translateStatic(dict) {
+  document.documentElement.lang = 'en';
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const en = dict[n.data.trim().replace(/\s+/g, ' ')];
+    if (en) n.data = n.data.replace(/\S[\s\S]*\S|\S/, () => en);
+  }
+  for (const a of ['placeholder', 'title', 'aria-label']) document.querySelectorAll(`[${a}]`).forEach(e => { const en = dict[e.getAttribute(a)]; if (en) e.setAttribute(a, en); });
+}
+if (EN) translateStatic(STATIC_EN);
+/** Messages du serveur (écrits en français dans server/). */
+const SERVER_EN = {
+  "adb introuvable": "adb not found",
+  "aucune tablette": "no tablet",
+  "non appairé": "not paired",
+  "pas de pochette": "no cover",
+  "Aucun code actif : affiche-en un dans les réglages sur le PC": "No active code: show one in the settings on the PC",
+  "Code incorrect": "Wrong code",
+  "configuration invalide": "invalid configuration",
+  "Action système inconnue": "Unknown system action",
+  "scrcpy introuvable": "scrcpy not found",
+  "Tablette non branchée en USB": "Tablet not connected over USB",
+  "Reconnexion du son…": "Reconnecting audio…",
+  "Touche inconnue : ": "Unknown key: ",
+  "Type d'action inconnu : ": "Unknown action type: ",
+  "Impossible d'ouvrir « ": "Couldn't open “",
+  " » (code ": "” (code ",
+  "Élément introuvable : ": "Item not found: ",
+  "GetImage a échoué": "GetImage failed",
+  "erreur : ": "error: ",
+  "inconnu": "unknown"
+};
+const srv = msg => EN && msg ? Object.entries(SERVER_EN).reduce((m, [fr, en]) => m.replace(fr, en), String(msg)) : msg;
+
 let cfg = null;
 let cfgStamp = null;
 let pageIdx = 0;
@@ -25,50 +73,50 @@ const COLORS = ['#1e293b', '#334155', '#111827', '#7c3aed', '#4338ca', '#1d4ed8'
 const ACCENTS = ['#8b7bff', '#22d3ee', '#34d399', '#a3e635', '#fbbf24', '#fb923c', '#f43f5e', '#ec4899', '#60a5fa'];
 
 const ACTION_TYPES = [
-  { t: 'hotkey', name: 'Raccourci', icon: 'keyboard' },
-  { t: 'launch', name: 'Appli / jeu', icon: 'window' },
-  { t: 'url', name: 'Site web', icon: 'globe' },
-  { t: 'text', name: 'Texte', icon: 'text' },
-  { t: 'media', name: 'Média', icon: 'music' },
+  { t: 'hotkey', name: L('Raccourci', "Shortcut"), icon: 'keyboard' },
+  { t: 'launch', name: L('Appli / jeu', "App / game"), icon: 'window' },
+  { t: 'url', name: L('Site web', "Website"), icon: 'globe' },
+  { t: 'text', name: L('Texte', "Text"), icon: 'text' },
+  { t: 'media', name: L('Média', "Media"), icon: 'music' },
   { t: 'volume', name: 'Volume', icon: 'vol-up' },
-  { t: 'mic', name: 'Micro', icon: 'mic' },
-  { t: 'tabaudio', name: 'Son tablette', icon: 'headphones' },
-  { t: 'system', name: 'Système', icon: 'power' },
-  { t: 'command', name: 'Commande', icon: 'terminal' },
-  { t: 'page', name: 'Dossier', icon: 'folder' },
-  { t: 'back', name: 'Retour', icon: 'back' },
+  { t: 'mic', name: L('Micro', "Mic"), icon: 'mic' },
+  { t: 'tabaudio', name: L('Son tablette', "Tablet audio"), icon: 'headphones' },
+  { t: 'system', name: L('Système', "System"), icon: 'power' },
+  { t: 'command', name: L('Commande', "Command"), icon: 'terminal' },
+  { t: 'page', name: L('Dossier', "Folder"), icon: 'folder' },
+  { t: 'back', name: L('Retour', "Back"), icon: 'back' },
   { t: 'widget', name: 'Widget', icon: 'activity' },
 ];
-const MEDIA = [['playpause', 'Lecture / pause', 'playpause'], ['next', 'Suivant', 'next'], ['prev', 'Précédent', 'prev'],
-  ['stop', 'Stop', 'stop'], ['volup', 'Volume +', 'vol-up'], ['voldown', 'Volume −', 'vol-down'], ['mute', 'Muet', 'mute']];
-const SYSTEM = [['lock', 'Verrouiller', 'lock'], ['sleep', 'Mettre en veille', 'moon'], ['screen_off', "Éteindre l'écran", 'eye-off'],
-  ['taskmgr', 'Gestionnaire des tâches', 'activity'], ['settings', 'Paramètres Windows', 'gear'], ['explorer', 'Explorateur', 'folder'],
-  ['calc', 'Calculatrice', 'grid'], ['empty_bin', 'Vider la corbeille', 'trash']];
-const WIDGETS = [['media', 'Lecture en cours'], ['cpu', 'CPU %'], ['gpu', 'GPU %'], ['ram', 'RAM %'], ['vram', 'VRAM %'], ['gputemp', 'Temp. GPU'], ['clock', 'Horloge'], ['volume', 'Volume (glisser)']];
-const TOGGLE_SOURCES = [['manual', 'À chaque appui'], ['muted', 'Son du PC coupé'], ['mic', 'Micro Windows coupé'], ['tabaudio', 'Son de la tablette sur le PC']];
+const MEDIA = [['playpause', L('Lecture / pause', "Play / pause"), 'playpause'], ['next', L('Suivant', "Next"), 'next'], ['prev', L('Précédent', "Previous"), 'prev'],
+  ['stop', 'Stop', 'stop'], ['volup', 'Volume +', 'vol-up'], ['voldown', 'Volume −', 'vol-down'], ['mute', L('Muet', "Mute"), 'mute']];
+const SYSTEM = [['lock', L('Verrouiller', "Lock"), 'lock'], ['sleep', L('Mettre en veille', "Sleep"), 'moon'], ['screen_off', L("Éteindre l'écran", "Turn off screen"), 'eye-off'],
+  ['taskmgr', L('Gestionnaire des tâches', "Task Manager"), 'activity'], ['settings', L('Paramètres Windows', "Windows settings"), 'gear'], ['explorer', L('Explorateur', "File Explorer"), 'folder'],
+  ['calc', L('Calculatrice', "Calculator"), 'grid'], ['empty_bin', L('Vider la corbeille', "Empty Recycle Bin"), 'trash']];
+const WIDGETS = [['media', L('Lecture en cours', "Now playing")], ['cpu', 'CPU %'], ['gpu', 'GPU %'], ['ram', 'RAM %'], ['vram', 'VRAM %'], ['gputemp', L('Temp. GPU', "GPU temp.")], ['clock', L('Horloge', "Clock")], ['volume', L('Volume (glisser)', "Volume (drag)")]];
+const TOGGLE_SOURCES = [['manual', L('À chaque appui', "On each tap")], ['muted', L('Son du PC coupé', "PC sound muted")], ['mic', L('Micro Windows coupé', "Windows mic muted")], ['tabaudio', L('Son de la tablette sur le PC', "Tablet audio on the PC")]];
 const IS_USB = ['127.0.0.1', 'localhost'].includes(location.hostname);
 let toggles = {};
 let clockOffset = 0;
-const HOTKEY_PRESETS = [['ctrl+c', 'Copier'], ['ctrl+v', 'Coller'], ['ctrl+z', 'Annuler'], ['win+shift+s', 'Capture'], ['alt+tab', 'Alt+Tab'],
-  ['win+d', 'Bureau'], ['ctrl+shift+esc', 'Gest. tâches'], ['alt+f4', 'Fermer appli'], ['win+g', 'Xbox Game Bar'], ['alt+z', 'GeForce overlay'],
-  ['alt+f9', 'Enregistrer (NVIDIA)'], ['alt+f10', 'Replay instantané'], ['ctrl+shift+m', 'Muet Discord'], ['ctrl+shift+d', 'Sourdine Discord']];
+const HOTKEY_PRESETS = [['ctrl+c', L('Copier', "Copy")], ['ctrl+v', L('Coller', "Paste")], ['ctrl+z', L('Annuler', 'Undo')], ['win+shift+s', 'Capture'], ['alt+tab', 'Alt+Tab'],
+  ['win+d', L('Bureau', "Desktop")], ['ctrl+shift+esc', L('Gest. tâches', "Task Mgr")], ['alt+f4', L('Fermer appli', "Close app")], ['win+g', 'Xbox Game Bar'], ['alt+z', 'GeForce overlay'],
+  ['alt+f9', L('Enregistrer (NVIDIA)', "Record (NVIDIA)")], ['alt+f10', L('Replay instantané', "Instant replay")], ['ctrl+shift+m', L('Muet Discord', "Discord mute")], ['ctrl+shift+d', L('Sourdine Discord', "Discord deafen")]];
 
 /* ================================================================== API */
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+  if (!r.ok || j.error) throw new Error(srv(j.error) || ('HTTP ' + r.status));
   return j;
 }
 let saveTimer = null;
 function saveConfig() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api('/api/config', cfg).catch(e => toast('Sauvegarde impossible : ' + e.message, true)), 250);
+  saveTimer = setTimeout(() => api('/api/config', cfg).catch(e => toast(L('Sauvegarde impossible : ', "Couldn't save: ") + e.message, true)), 250);
 }
 async function loadConfig() {
   cfg = await api('/api/config');
   cfg.settings = Object.assign({ cols: 6, rows: 3, showStats: true, accent: '#8b7bff', labels: true, haptics: true, wallpaper: 'aurora', wifi: true }, cfg.settings || {});
-  if (!cfg.pages || !cfg.pages.length) cfg.pages = [{ id: uid(), name: 'Accueil', buttons: [] }];
+  if (!cfg.pages || !cfg.pages.length) cfg.pages = [{ id: uid(), name: L('Accueil', "Home"), buttons: [] }];
   // identifiant stable par touche (sert à mémoriser l'état des touches à deux états)
   let added = false;
   cfg.pages.forEach(p => p.buttons.forEach(b => { if (b && !b.id) { b.id = uid(); added = true; } }));
@@ -167,10 +215,10 @@ const GAUGE_LEN = 2 * Math.PI * 40 * 0.75;
 function widgetHtml(b, span) {
   const w = b.widget;
   if (w === 'media') return `<div class="w-media no-cover idle${span === 2 ? ' wide' : ''}"><div class="m-bg"></div><div class="m-cover">${iconSvg('music')}</div>
-    <div class="m-info"><div class="m-title">Rien en lecture</div><div class="m-artist"></div>
+    <div class="m-info"><div class="m-title">${L("Rien en lecture", "Nothing playing")}</div><div class="m-artist"></div>
     <div class="m-bar"><i></i></div><div class="m-time"></div></div><div class="m-state"></div></div>`;
   if (w === 'clock') return `<div class="w-clock"><b data-w-time></b><span data-w-date></span></div>`;
-  if (w === 'volume') return `<div class="w-vol"><div class="fill"></div><div class="v-hint">glisser ↕</div><div class="v-in">${iconSvg('vol-up')}<b data-w-val>–</b></div></div>`;
+  if (w === 'volume') return `<div class="w-vol"><div class="fill"></div><div class="v-hint">${L("glisser ↕", "drag ↕")}</div><div class="v-in">${iconSvg('vol-up')}<b data-w-val>–</b></div></div>`;
   const c = { cpu: 'var(--cpu)', gpu: 'var(--gpu)', ram: 'var(--ram)', vram: 'var(--gpu)', gputemp: '#fb923c' }[w] || 'var(--accent)';
   return `<div class="gauge" style="--c:${c}"><svg viewBox="0 0 100 100"><circle class="g-bg" cx="50" cy="50" r="40" stroke-dasharray="${GAUGE_LEN} 999"/>
     <circle class="g-fg" cx="50" cy="50" r="40" stroke-dasharray="${GAUGE_LEN} 999" stroke-dashoffset="${GAUGE_LEN}"/></svg><div class="g-val" data-w-val>–</div></div>`;
@@ -179,8 +227,8 @@ function widgetHtml(b, span) {
 function renderTabs() {
   // en mode édition : une croix sur chaque onglet pour supprimer la page, et un onglet « + » pour en ajouter une
   const del = editing && cfg.pages.length > 1;
-  $('#tabs').innerHTML = cfg.pages.map((p, i) => `<button class="tab${i === pageIdx ? ' on' : ''}${del ? ' can-del' : ''}" data-p="${i}">${esc(p.name)}${del ? `<span class="tab-del" data-tdel="${i}" title="Supprimer la page">${iconSvg('x')}</span>` : ''}</button>`).join('')
-    + (editing ? `<button class="tab tab-add" data-tadd title="Ajouter une page">${iconSvg('plus')}</button>` : '');
+  $('#tabs').innerHTML = cfg.pages.map((p, i) => `<button class="tab${i === pageIdx ? ' on' : ''}${del ? ' can-del' : ''}" data-p="${i}">${esc(p.name)}${del ? `<span class="tab-del" data-tdel="${i}" title="${L("Supprimer la page", "Delete page")}">${iconSvg('x')}</span>` : ''}</button>`).join('')
+    + (editing ? `<button class="tab tab-add" data-tadd title="${L("Ajouter une page", "Add a page")}">${iconSvg('plus')}</button>` : '');
 }
 
 function newPage() {
@@ -193,13 +241,14 @@ async function deletePage(i) {
   const p = cfg.pages[i];
   if (!p || cfg.pages.length < 2) return false;
   const n = p.buttons.filter(Boolean).length;
-  const msg = `Supprimer la page « ${p.name} »` + (n ? ` et ses ${n} touche${n > 1 ? 's' : ''} ?` : ' ?');
-  if (!(await confirmBox(msg, 'Supprimer'))) return false;
+  const msg = L(`Supprimer la page « ${p.name} »` + (n ? ` et ses ${n} touche${n > 1 ? 's' : ''} ?` : ' ?'),
+    `Delete the page “${p.name}”` + (n ? ` and its ${n} key${n > 1 ? 's' : ''}?` : '?'));
+  if (!(await confirmBox(msg, L('Supprimer', "Delete")))) return false;
   cfg.pages.splice(i, 1);
   pageIdx = clamp(pageIdx > i ? pageIdx - 1 : pageIdx, 0, cfg.pages.length - 1);
   store.set('page', pageIdx); pageStack.length = 0;
   saveConfig(); render();
-  toast(`Page « ${p.name} » supprimée`);
+  toast(L(`Page « ${p.name} » supprimée`, `Page “${p.name}” deleted`));
   return true;
 }
 
@@ -228,11 +277,11 @@ function goPage(i, dir, swiped) {
 
 /* ================================================================== stats */
 function fmtRate(bps) {
-  if (bps < 1024) return [Math.round(bps), 'o/s'];
-  if (bps < 1024 * 1024) return [(bps / 1024).toFixed(bps < 10240 ? 1 : 0), 'Ko/s'];
-  return [(bps / 1048576).toFixed(1), 'Mo/s'];
+  if (bps < 1024) return [Math.round(bps), L('o/s', 'B/s')];
+  if (bps < 1024 * 1024) return [(bps / 1024).toFixed(bps < 10240 ? 1 : 0), L('Ko/s', 'KB/s')];
+  return [(bps / 1048576).toFixed(1), L('Mo/s', 'MB/s')];
 }
-const fr = n => String(n).replace('.', ',');
+const num = n => EN ? String(n) : String(n).replace('.', ',');
 function push(arr, v) { arr.push(v); if (arr.length > HIST_N) arr.shift(); }
 
 function onStats(s) {
@@ -267,26 +316,26 @@ function onStats(s) {
     t.textContent = gpu.temp != null ? Math.round(gpu.temp) + ' °C' : '';
     t.className = 'chip' + (gpu.temp >= 80 ? ' hot' : gpu.temp >= 68 ? ' warm' : '');
     const parts = [];
-    if (gpu.vramUsed != null) parts.push(`VRAM ${fr(gpu.vramUsed)} / ${fr(gpu.vramTotal)} Go`);
+    if (gpu.vramUsed != null) parts.push(`VRAM ${num(gpu.vramUsed)} / ${num(gpu.vramTotal)} ${L('Go', 'GB')}`);
     if (gpu.clock) parts.push(`${Math.round(gpu.clock)} MHz`);
-    if (gpu.fan != null) parts.push(`ventilo ${Math.round(gpu.fan)} %`);
+    if (gpu.fan != null) parts.push(`${L('ventilo', 'fan')} ${Math.round(gpu.fan)} %`);
     if (gpu.power != null) parts.push(`${Math.round(gpu.power)} W`);
     f('gpu', 'info').textContent = parts.join(' · ');
     f('gpu', 'bar').style.width = (gpu.vram ?? 0) + '%';
     card('gpu').classList.toggle('hot', (gpu.temp ?? 0) >= 85);
   } else {
-    f('gpu', 'v').textContent = '–'; f('gpu', 'info').textContent = 'GPU NVIDIA non détecté';
+    f('gpu', 'v').textContent = '–'; f('gpu', 'info').textContent = L('GPU NVIDIA non détecté', "NVIDIA GPU not detected");
   }
   if (ram) {
     f('ram', 'v').textContent = Math.round(ram.usage);
-    f('ram', 'info').textContent = `${fr(ram.used)} / ${fr(ram.total)} Go utilisés`;
+    f('ram', 'info').textContent = `${num(ram.used)} / ${num(ram.total)} ${L('Go utilisés', 'GB used')}`;
     f('ram', 'bar').style.width = ram.usage + '%';
     card('ram').classList.toggle('hot', ram.usage > 92);
   }
   const [dv, du] = fmtRate(net.down), [uv, uu] = fmtRate(net.up);
-  f('net', 'down').innerHTML = `${fr(dv)}<small>${du}</small>`;
-  f('net', 'up').innerHTML = `${fr(uv)}<small>${uu}</small>`;
-  f('net', 'name').textContent = IS_APP ? (IS_USB ? 'Tablette en USB' : 'Tablette en Wi-Fi') : (s.adb === 'ok' ? 'Tablette en USB' : '');
+  f('net', 'down').innerHTML = `${num(dv)}<small>${du}</small>`;
+  f('net', 'up').innerHTML = `${num(uv)}<small>${uu}</small>`;
+  f('net', 'name').textContent = IS_APP ? (IS_USB ? L('Tablette en USB', "Tablet on USB") : L('Tablette en Wi-Fi', "Tablet on Wi-Fi")) : (s.adb === 'ok' ? L('Tablette en USB', "Tablet on USB") : '');
 
   drawSpark(card('cpu'), [hist.cpu], 100, ['--cpu']);
   drawSpark(card('gpu'), [hist.gpu], 100, ['--gpu']);
@@ -332,8 +381,8 @@ function drawSpark(card, series, max, colors) {
 
 function updateWidgets() {
   const now = new Date();
-  const time = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = now.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const date = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   $('#clock b').textContent = time; $('#clock span').textContent = date;
   // touches à deux états dont l'état a changé (son coupé depuis le PC, etc.)
   if (cfg) $$('#grid .key[data-tg]').forEach(el => {
@@ -349,7 +398,7 @@ function updateWidgets() {
     if (w === 'media') { updateMedia(el); return; }
     if (w === 'clock') {
       el.querySelector('[data-w-time]').textContent = time;
-      el.querySelector('[data-w-date]').textContent = now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+      el.querySelector('[data-w-date]').textContent = now.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
       return;
     }
     if (w === 'volume') {
@@ -369,7 +418,7 @@ function updateWidgets() {
   });
 }
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const APP_NAMES = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', vlc: 'VLC', zune: 'Lecteur multimédia', deezer: 'Deezer', discord: 'Discord' };
+const APP_NAMES = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', vlc: 'VLC', zune: L('Lecteur multimédia', "Media Player"), deezer: 'Deezer', discord: 'Discord' };
 function mediaPos(m) {
   if (!m?.duration) return null;
   let pos = m.position || 0;
@@ -381,11 +430,11 @@ function updateMedia(el) {
   const box = el.querySelector('.w-media');
   const active = !!(m.active && (m.title || m.artist));
   box.classList.toggle('idle', !active);
-  const title = active ? m.title : 'Rien en lecture';
+  const title = active ? m.title : L('Rien en lecture', "Nothing playing");
   const t = box.querySelector('.m-title'); if (t.textContent !== title) t.textContent = title;
   const appKey = Object.keys(APP_NAMES).find(k => (m.app || '').toLowerCase().includes(k));
   const wide = box.classList.contains('wide');
-  const sub = active ? [m.artist, wide && appKey ? APP_NAMES[appKey] : ''].filter(Boolean).join(' · ') : (wide ? 'Lance une musique ou une vidéo' : '');
+  const sub = active ? [m.artist, wide && appKey ? APP_NAMES[appKey] : ''].filter(Boolean).join(' · ') : (wide ? L('Lance une musique ou une vidéo', "Play some music or a video") : '');
   box.querySelector('.m-artist').textContent = sub;
   const cover = active && m.coverKey ? `/api/media/cover?k=${encodeURIComponent(m.coverKey)}` : '';
   if (box.dataset.cover !== cover) {
@@ -409,7 +458,7 @@ function setVolUi(el, level, muted) {
   const box = el.querySelector('.w-vol');
   box.style.setProperty('--lvl', level + '%');
   box.classList.toggle('muted', !!muted);
-  box.querySelector('[data-w-val]').textContent = muted ? 'Muet' : Math.round(level) + ' %';
+  box.querySelector('[data-w-val]').textContent = muted ? L('Muet', "Mute") : Math.round(level) + ' %';
   box.querySelector('.v-in').innerHTML = iconSvg(muted ? 'mute' : level < 35 ? 'vol-down' : 'vol-up') + box.querySelector('[data-w-val]').outerHTML;
 }
 
@@ -442,18 +491,18 @@ async function trigger(el, b) {
   if (t && t.source === 'manual' && toggles[b.id] && t.keys && a.type === 'hotkey') a = { type: 'hotkey', keys: t.keys };
   if (a.type === 'page') {
     const i = cfg.pages.findIndex(p => p.id === a.page);
-    if (i >= 0) { pageStack.push(pageIdx); goPage(i); } else toast('Dossier introuvable', true);
+    if (i >= 0) { pageStack.push(pageIdx); goPage(i); } else toast(L('Dossier introuvable', "Folder not found"), true);
     return;
   }
   if (a.type === 'back') { goPage(pageStack.length ? pageStack.pop() : 0, -1); return; }
   if (a.type === 'none' || !a.type) return;
-  if (b.confirm && !(await confirmBox(`Lancer « ${b.label || 'cette action'} » ?`))) return;
+  if (b.confirm && !(await confirmBox(L(`Lancer « ${b.label || 'cette action'} » ?`, `Run “${b.label || 'this action'}”?`)))) return;
   try {
     const r = await api('/api/run', t && t.source === 'manual' ? { action: a, toggle: b.id } : { action: a });
     if (r.toggles) { toggles = r.toggles; updateWidgets(); }
     if (r.tabaudio) {
       stats.tabaudio = r.tabaudio; render();
-      toast(r.tabaudio.msg || (r.tabaudio.on ? 'Son de la tablette → casque du PC' : 'Son de nouveau sur la tablette'), !!r.tabaudio.msg);
+      toast(srv(r.tabaudio.msg) || (r.tabaudio.on ? L('Son de la tablette → casque du PC', "Tablet audio → PC headphones") : L('Son de nouveau sur la tablette', "Audio back on the tablet")), !!r.tabaudio.msg);
     }
     const cur = $(`#grid .key[data-i="${el.dataset.i}"]`) || el;
     cur.classList.add('ok'); setTimeout(() => cur.classList.remove('ok'), 380);
@@ -581,9 +630,9 @@ window.addEventListener('pointerup', e => {
     if (d.tab) {
       const target = cfg.pages[+d.tab.dataset.p].buttons;
       let free = 0; while (target[free] && free < cellCount()) free++;
-      if (free >= cellCount()) { toast('Cette page est pleine', true); render(); return; }
+      if (free >= cellCount()) { toast(L('Cette page est pleine', "This page is full"), true); render(); return; }
       target[free] = btns[d.i]; btns[d.i] = null;
-      saveConfig(); render(); toast('Touche déplacée vers « ' + cfg.pages[+d.tab.dataset.p].name + ' »');
+      saveConfig(); render(); toast(L('Touche déplacée vers « ', 'Key moved to “') + cfg.pages[+d.tab.dataset.p].name + L(' »', '”'));
       return;
     }
     if (d.over) {
@@ -622,7 +671,7 @@ $('#btnEdit').innerHTML = iconSvg('pencil');
 $('#btnSettings').innerHTML = iconSvg('gear');
 $('#btnEdit').onclick = () => setEditing(!editing);
 $('#btnSettings').onclick = openSettings;
-document.body.insertAdjacentHTML('beforeend', '<div class="edit-banner">Mode édition — touche une case pour la modifier, glisse pour déplacer</div>');
+document.body.insertAdjacentHTML('beforeend', `<div class="edit-banner">${L('Mode édition — touche une case pour la modifier, glisse pour déplacer', 'Edit mode: tap a key to edit it, drag to move it')}</div>`);
 function setEditing(on) {
   editing = on;
   document.body.classList.toggle('editing', on);
@@ -641,10 +690,10 @@ function modal(html, cls = '') {
   $('#modal-root').appendChild(back);
   return back;
 }
-function confirmBox(msg, okLabel = 'Confirmer') {
+function confirmBox(msg, okLabel = L('Confirmer', "Confirm")) {
   return new Promise(res => {
     const m = modal(`<div class="modal-head"><h2>${esc(msg)}</h2></div><div class="modal-foot"><span class="grow"></span>
-      <button class="btn" data-no>Annuler</button><button class="btn primary" data-yes>${esc(okLabel)}</button></div>`, 'small');
+      <button class="btn" data-no>${L("Annuler", "Cancel")}</button><button class="btn primary" data-yes>${esc(okLabel)}</button></div>`, 'small');
     m._close = () => { m.remove(); res(false); };
     $('[data-no]', m).onclick = () => m._close();
     $('[data-yes]', m).onclick = () => { m.remove(); res(true); };
@@ -670,7 +719,7 @@ function openEditor(i) {
   let iconTab = b.icon?.type || 'svg';
 
   const m = modal(`
-    <div class="modal-head"><h2>${orig ? 'Modifier la touche' : 'Nouvelle touche'}</h2>
+    <div class="modal-head"><h2>${orig ? L('Modifier la touche', "Edit key") : L('Nouvelle touche', "New key")}</h2>
       <button class="round" data-x>${iconSvg('x')}</button></div>
     <div class="modal-body">
       <div class="edit-top">
@@ -681,29 +730,29 @@ function openEditor(i) {
         </div>
       </div>
       <div data-fields></div>
-      <div class="section"><label>Nom affiché</label><input class="field" data-label maxlength="40" placeholder="Nom de la touche"></div>
+      <div class="section"><label>${L("Nom affiché", "Displayed name")}</label><input class="field" data-label maxlength="40" placeholder="${L("Nom de la touche", "Key name")}"></div>
       <div class="section" data-appearance>
-        <label>Icône</label>
+        <label>${L("Icône", "Icon")}</label>
         <div class="chips" data-itabs>
-          <button class="chip-btn" data-it="svg">Pictogramme</button><button class="chip-btn" data-it="emoji">Emoji</button>
-          <button class="chip-btn" data-it="img">Image</button><button class="chip-btn" data-it="app">Icône de l'appli</button>
-          <button class="chip-btn" data-it="none">Aucune</button></div>
+          <button class="chip-btn" data-it="svg">${L("Pictogramme", "Icon set")}</button><button class="chip-btn" data-it="emoji">Emoji</button>
+          <button class="chip-btn" data-it="img">Image</button><button class="chip-btn" data-it="app">${L("Icône de l'appli", "App icon")}</button>
+          <button class="chip-btn" data-it="none">${L("Aucune", "None")}</button></div>
         <div data-ipanel style="margin-top:10px"></div>
       </div>
-      <div class="section"><label>Couleur</label><div class="swatches" data-sw>
+      <div class="section"><label>${L("Couleur", "Color")}</label><div class="swatches" data-sw>
         ${COLORS.map(c => `<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}
-        <input type="color" class="sw-custom" data-cc title="Couleur personnalisée"></div></div>
-      <div class="section"><label>Taille</label><div class="chips">
-        <button class="chip-btn" data-span="1">${iconSvg('stop')}1 case</button><button class="chip-btn" data-span="2">${iconSvg('layers')}2 cases en largeur</button></div></div>
+        <input type="color" class="sw-custom" data-cc title="${L("Couleur personnalisée", "Custom color")}"></div></div>
+      <div class="section"><label>${L("Taille", "Size")}</label><div class="chips">
+        <button class="chip-btn" data-span="1">${iconSvg('stop')}${L("1 case", "1 cell")}</button><button class="chip-btn" data-span="2">${iconSvg('layers')}${L("2 cases en largeur", "2 cells wide")}</button></div></div>
       <div class="section" data-toggle-sec>
-        <div class="toggle"><span>Touche à deux états <span class="hint" style="display:block;margin:2px 0 0">Change d'apparence selon un état (micro coupé, son coupé, enregistrement…)</span></span><button class="switch" data-tgl></button></div>
+        <div class="toggle"><span>${L("Touche à deux états", "Two-state key")} <span class="hint" style="display:block;margin:2px 0 0">${L("Change d'apparence selon un état (micro coupé, son coupé, enregistrement…)", "Changes its look depending on a state (mic muted, sound muted, recording…)")}</span></span><button class="switch" data-tgl></button></div>
         <div data-tgl-body></div>
       </div>
-      <div class="section toggle" data-confirm-row><span>Demander une confirmation avant de lancer</span><button class="switch" data-confirm></button></div>
+      <div class="section toggle" data-confirm-row><span>${L("Demander une confirmation avant de lancer", "Ask for confirmation before running")}</span><button class="switch" data-confirm></button></div>
     </div>
     <div class="modal-foot">
-      ${orig ? `<button class="btn danger" data-del>${iconSvg('trash')}Supprimer</button><button class="btn" data-dup>${iconSvg('copy')}Dupliquer</button>` : ''}
-      <span class="grow"></span><button class="btn" data-cancel>Annuler</button><button class="btn primary" data-save>${iconSvg('check')}Enregistrer</button>
+      ${orig ? `<button class="btn danger" data-del>${iconSvg('trash')}${L("Supprimer", "Delete")}</button><button class="btn" data-dup>${iconSvg('copy')}${L("Dupliquer", "Duplicate")}</button>` : ''}
+      <span class="grow"></span><button class="btn" data-cancel>${L("Annuler", "Cancel")}</button><button class="btn primary" data-save>${iconSvg('check')}${L("Enregistrer", "Save")}</button>
     </div>`);
 
   const F = $('[data-fields]', m);
@@ -718,7 +767,7 @@ function openEditor(i) {
     const wrap = $('[data-preview]', m);
     wrap.style.width = tmp.span === 2 ? '272px' : '';
     wrap.innerHTML = keyHtml(tmp, -1, tmp.span === 2 ? 2 : 1).replace('grid-column:span 2', '');
-    if (b.toggle) wrap.insertAdjacentHTML('beforeend', `<div class="hint" style="text-align:center">${previewOn ? 'État 2' : 'État 1'} — toucher pour basculer</div>`);
+    if (b.toggle) wrap.insertAdjacentHTML('beforeend', `<div class="hint" style="text-align:center">${previewOn ? L('État 2', 'State 2') : L('État 1', 'State 1')}${L(' — toucher pour basculer', ': tap to switch')}</div>`);
     updateWidgets();
   };
   $('[data-label]', m).value = b.label || '';
@@ -744,13 +793,13 @@ function openEditor(i) {
     const t = b.toggle;
     const ic = t.icon?.type === 'svg' ? t.icon.value : '';
     body.innerHTML = `
-      <div class="lbl" style="margin-top:8px">L'état 2 s'active…</div>
+      <div class="lbl" style="margin-top:8px">${L("L'état 2 s'active…", "State 2 turns on…")}</div>
       <div class="chips">${TOGGLE_SOURCES.map(([k, n]) => `<button class="chip-btn${t.source === k ? ' on' : ''}" data-src="${k}">${n}</button>`).join('')}</div>
-      <div class="hint">${t.source === 'manual' ? 'Chaque appui passe d’un état à l’autre.' : 'L’état suit le PC en direct, même si tu changes le réglage ailleurs.'}</div>
-      ${t.source === 'manual' && kind === 'hotkey' ? `<div class="lbl" style="margin-top:12px">Raccourci pour revenir à l'état 1 (facultatif)</div>
-        <input class="field" data-tkeys placeholder="Vide = même raccourci" value="${esc(t.keys || '')}">` : ''}
-      <div class="lbl" style="margin-top:12px">Apparence de l'état 2 — touche l'aperçu pour la voir</div>
-      <input class="field" data-tlabel placeholder="Nom (vide = même nom)" value="${esc(t.label ?? '')}">
+      <div class="hint">${t.source === 'manual' ? L('Chaque appui passe d’un état à l’autre.', "Each tap switches from one state to the other.") : L('L’état suit le PC en direct, même si tu changes le réglage ailleurs.', "The state follows the PC live, even if you change the setting elsewhere.")}</div>
+      ${t.source === 'manual' && kind === 'hotkey' ? `<div class="lbl" style="margin-top:12px">${L("Raccourci pour revenir à l'état 1 (facultatif)", "Shortcut to go back to state 1 (optional)")}</div>
+        <input class="field" data-tkeys placeholder="${L("Vide = même raccourci", "Empty = same shortcut")}" value="${esc(t.keys || '')}">` : ''}
+      <div class="lbl" style="margin-top:12px">${L("Apparence de l'état 2 — touche l'aperçu pour la voir", "State 2 look: tap the preview to see it")}</div>
+      <input class="field" data-tlabel placeholder="${L("Nom (vide = même nom)", "Name (empty = same name)")}" value="${esc(t.label ?? '')}">
       <div class="icon-grid" style="margin-top:8px;max-height:120px">${Object.keys(ICONS).map(n => `<button data-tic="${n}" class="${ic === n ? 'on' : ''}">${iconSvg(n)}</button>`).join('')}</div>
       <div class="swatches" style="margin-top:8px">${COLORS.map(c => `<button class="sw${t.color === c ? ' on' : ''}" data-tc="${c}" style="background:${c}"></button>`).join('')}</div>`;
     $$('[data-src]', body).forEach(x => x.onclick = () => { t.source = x.dataset.src; renderToggle(); });
@@ -767,7 +816,7 @@ function openEditor(i) {
       const src = kind === 'mic' ? 'mic' : kind === 'tabaudio' ? 'tabaudio' : (kind === 'volume' && b.action.mute === 'toggle') || (kind === 'media' && b.action.key === 'mute') ? 'muted' : 'manual';
       b.toggle = { source: src, color: '#b91c1c' };
       if (src === 'mic') b.toggle.icon = { type: 'svg', value: 'mic-off' };
-      if (src === 'tabaudio') Object.assign(b.toggle, { color: '#7c3aed', label: 'Son tablette → PC' });
+      if (src === 'tabaudio') Object.assign(b.toggle, { color: '#7c3aed', label: L('Son tablette → PC', "Tablet audio → PC") });
       if (src === 'muted') b.toggle.icon = { type: 'svg', value: 'mute' };
     }
     renderToggle();
@@ -785,55 +834,55 @@ function openEditor(i) {
     const a = b.action;
     let h = '';
     if (kind === 'hotkey') {
-      h = `<div class="section"><label>Combinaison de touches</label>
-        <div class="row"><input class="field" data-keys placeholder="ex. ctrl+shift+s" value="${esc(a.keys || '')}">
-        <button class="btn kbd-rec" data-rec>${iconSvg('record')}Enregistrer</button></div>
-        <div class="hint">Sur le PC : clique « Enregistrer » puis appuie sur la combinaison. Plusieurs combinaisons à la suite : sépare-les par des virgules (macro), ex. <b>ctrl+a, ctrl+c</b>.
-        Touches : ctrl, shift, alt, win, enter, esc, tab, space, f1…f24, up/down/left/right, home, end, delete, printscreen…</div>
+      h = `<div class="section"><label>${L("Combinaison de touches", "Key combination")}</label>
+        <div class="row"><input class="field" data-keys placeholder="${L("ex. ctrl+shift+s", "e.g. ctrl+shift+s")}" value="${esc(a.keys || '')}">
+        <button class="btn kbd-rec" data-rec>${iconSvg('record')}${L('Enregistrer', 'Record')}</button></div>
+        <div class="hint">${L('Sur le PC : clique « Enregistrer » puis appuie sur la combinaison. Plusieurs combinaisons à la suite : sépare-les par des virgules (macro), ex.', 'On the PC: click “Record”, then press the combination. For several combinations in a row, separate them with commas (macro), e.g.')} <b>ctrl+a, ctrl+c</b>.
+        ${L('Touches :', 'Keys:')} ctrl, shift, alt, win, enter, esc, tab, space, f1…f24, up/down/left/right, home, end, delete, printscreen…</div>
         <div class="chips" style="margin-top:10px">${HOTKEY_PRESETS.map(([k, n]) => `<button class="chip-btn" data-hk="${k}">${n}</button>`).join('')}</div></div>`;
     } else if (kind === 'launch') {
-      h = `<div class="section"><label>Application ou jeu</label>
-        <input class="field" data-search placeholder="Rechercher une appli installée…">
-        <div class="app-list" data-apps><div class="app-item">Chargement…</div></div></div>
-        <div class="section"><label>Ou chemin manuel (programme, fichier, dossier)</label>
+      h = `<div class="section"><label>${L("Application ou jeu", "App or game")}</label>
+        <input class="field" data-search placeholder="${L("Rechercher une appli installée…", "Search for an installed app…")}">
+        <div class="app-list" data-apps><div class="app-item">${L("Chargement…", "Loading…")}</div></div></div>
+        <div class="section"><label>${L("Ou chemin manuel (programme, fichier, dossier)", "Or manual path (program, file, folder)")}</label>
         <input class="field" data-target placeholder="C:\\Program Files\\…\\appli.exe" value="${esc(a.target || '')}">
-        <input class="field" data-args placeholder="Arguments (facultatif)" value="${esc(a.args || '')}" style="margin-top:8px"></div>`;
+        <input class="field" data-args placeholder="${L("Arguments (facultatif)", "Arguments (optional)")}" value="${esc(a.args || '')}" style="margin-top:8px"></div>`;
     } else if (kind === 'url') {
-      h = `<div class="section"><label>Adresse du site</label><input class="field" data-url placeholder="https://…" value="${esc(a.url || '')}">
-        <div class="hint">S'ouvre dans le navigateur par défaut du PC.</div></div>`;
+      h = `<div class="section"><label>${L("Adresse du site", "Website address")}</label><input class="field" data-url placeholder="https://…" value="${esc(a.url || '')}">
+        <div class="hint">${L("S'ouvre dans le navigateur par défaut du PC.", "Opens in the PC's default browser.")}</div></div>`;
     } else if (kind === 'text') {
-      h = `<div class="section"><label>Texte à taper sur le PC</label><textarea class="field" data-text placeholder="Bonjour !">${esc(a.text || '')}</textarea>
-        <div class="toggle"><span>Appuyer sur Entrée après</span><button class="switch${a.enter ? ' on' : ''}" data-enter></button></div></div>`;
+      h = `<div class="section"><label>${L("Texte à taper sur le PC", "Text to type on the PC")}</label><textarea class="field" data-text placeholder="${L("Bonjour !", "Hello!")}">${esc(a.text || '')}</textarea>
+        <div class="toggle"><span>${L("Appuyer sur Entrée après", "Press Enter afterwards")}</span><button class="switch${a.enter ? ' on' : ''}" data-enter></button></div></div>`;
     } else if (kind === 'media') {
-      h = `<div class="section"><label>Commande média</label><div class="chips">${MEDIA.map(([k, n, ic]) => `<button class="chip-btn${a.key === k ? ' on' : ''}" data-media="${k}" data-ic="${ic}">${iconSvg(ic)}${n}</button>`).join('')}</div></div>`;
+      h = `<div class="section"><label>${L("Commande média", "Media command")}</label><div class="chips">${MEDIA.map(([k, n, ic]) => `<button class="chip-btn${a.key === k ? ' on' : ''}" data-media="${k}" data-ic="${ic}">${iconSvg(ic)}${n}</button>`).join('')}</div></div>`;
     } else if (kind === 'volume') {
-      h = `<div class="section"><label>Volume du PC</label><div class="chips">
-        <button class="chip-btn${a.mute === 'toggle' ? ' on' : ''}" data-vol="toggle">${iconSvg('mute')}Couper / rétablir</button>
+      h = `<div class="section"><label>${L("Volume du PC", "PC volume")}</label><div class="chips">
+        <button class="chip-btn${a.mute === 'toggle' ? ' on' : ''}" data-vol="toggle">${iconSvg('mute')}${L("Couper / rétablir", "Mute / unmute")}</button>
         ${[10, 25, 50, 75, 100].map(l => `<button class="chip-btn${a.level == l ? ' on' : ''}" data-vol="${l}">${l} %</button>`).join('')}</div>
-        <div class="hint">Pour un curseur de volume, choisis plutôt « Widget → Volume ».</div></div>`;
+        <div class="hint">${L("Pour un curseur de volume, choisis plutôt « Widget → Volume ».", "For a volume slider, choose “Widget → Volume” instead.")}</div></div>`;
     } else if (kind === 'mic') {
-      h = `<div class="section"><label>Micro Windows (tous les logiciels)</label><div class="chips">
-        ${[['toggle', 'Couper / réactiver', 'mic-off'], ['true', 'Couper', 'mic-off'], ['false', 'Réactiver', 'mic']].map(([k, n, ic]) => `<button class="chip-btn${String(a.mute ?? 'toggle') === k ? ' on' : ''}" data-mic="${k}">${iconSvg(ic)}${n}</button>`).join('')}</div>
-        <div class="hint">Coupe le micro par défaut de Windows. Active « Touche à deux états » → « Micro Windows coupé » pour voir l'état en direct.</div></div>`;
+      h = `<div class="section"><label>${L("Micro Windows (tous les logiciels)", "Windows mic (all software)")}</label><div class="chips">
+        ${[['toggle', L('Couper / réactiver', "Mute / unmute"), 'mic-off'], ['true', L('Couper', "Mute"), 'mic-off'], ['false', L('Réactiver', "Unmute"), 'mic']].map(([k, n, ic]) => `<button class="chip-btn${String(a.mute ?? 'toggle') === k ? ' on' : ''}" data-mic="${k}">${iconSvg(ic)}${n}</button>`).join('')}</div>
+        <div class="hint">${L("Coupe le micro par défaut de Windows. Active « Touche à deux états » → « Micro Windows coupé » pour voir l'état en direct.", "Mutes Windows' default mic. Turn on “Two-state key” → “Windows mic muted” to see the state live.")}</div></div>`;
       if (a.mute === undefined) a.mute = 'toggle';
     } else if (kind === 'tabaudio') {
-      h = `<div class="section"><label>Son de la tablette dans le casque du PC</label><div class="chips">
-        ${[['toggle', 'Activer / désactiver', 'headphones'], ['on', 'Activer', 'headphones'], ['off', 'Désactiver', 'x']].map(([k, n, ic]) => `<button class="chip-btn${(a.mode || 'toggle') === k ? ' on' : ''}" data-tab="${k}">${iconSvg(ic)}${n}</button>`).join('')}</div>
-        <div class="hint">Le son de la tablette (YouTube…) passe par le câble USB et sort sur le PC ; la tablette se tait pendant ce temps. Active « Touche à deux états » → « Son de la tablette sur le PC » pour voir l'état en direct.</div></div>`;
+      h = `<div class="section"><label>${L("Son de la tablette dans le casque du PC", "Tablet audio in the PC's headphones")}</label><div class="chips">
+        ${[['toggle', L('Activer / désactiver', "Turn on / off"), 'headphones'], ['on', L('Activer', "Turn on"), 'headphones'], ['off', L('Désactiver', "Turn off"), 'x']].map(([k, n, ic]) => `<button class="chip-btn${(a.mode || 'toggle') === k ? ' on' : ''}" data-tab="${k}">${iconSvg(ic)}${n}</button>`).join('')}</div>
+        <div class="hint">${L("Le son de la tablette (YouTube…) passe par le câble USB et sort sur le PC ; la tablette se tait pendant ce temps. Active « Touche à deux états » → « Son de la tablette sur le PC » pour voir l'état en direct.", "The tablet's sound (YouTube…) goes through the USB cable and plays on the PC; the tablet is silent meanwhile. Turn on “Two-state key” → “Tablet audio on the PC” to see the state live.")}</div></div>`;
       if (!a.mode) a.mode = 'toggle';
     } else if (kind === 'system') {
-      h = `<div class="section"><label>Action système</label><div class="chips">${SYSTEM.map(([k, n, ic]) => `<button class="chip-btn${a.op === k ? ' on' : ''}" data-sys="${k}" data-ic="${ic}">${iconSvg(ic)}${n}</button>`).join('')}</div></div>`;
+      h = `<div class="section"><label>${L("Action système", "System action")}</label><div class="chips">${SYSTEM.map(([k, n, ic]) => `<button class="chip-btn${a.op === k ? ' on' : ''}" data-sys="${k}" data-ic="${ic}">${iconSvg(ic)}${n}</button>`).join('')}</div></div>`;
     } else if (kind === 'command') {
-      h = `<div class="section"><label>Commande Windows (cmd)</label><input class="field" data-cmd placeholder="ex. start spotify:  ou  shutdown /s /t 60" value="${esc(a.cmd || '')}">
-        <div class="toggle"><span>Afficher la fenêtre de commande</span><button class="switch${a.show ? ' on' : ''}" data-show></button></div></div>`;
+      h = `<div class="section"><label>${L("Commande Windows (cmd)", "Windows command (cmd)")}</label><input class="field" data-cmd placeholder="${L("ex. start spotify:  ou  shutdown /s /t 60", "e.g. start spotify:  or  shutdown /s /t 60")}" value="${esc(a.cmd || '')}">
+        <div class="toggle"><span>${L("Afficher la fenêtre de commande", "Show the command window")}</span><button class="switch${a.show ? ' on' : ''}" data-show></button></div></div>`;
     } else if (kind === 'page') {
-      h = `<div class="section"><label>Ouvrir la page</label><div class="chips">${cfg.pages.map(p => `<button class="chip-btn${a.page === p.id ? ' on' : ''}" data-pg="${p.id}">${iconSvg('folder')}${esc(p.name)}</button>`).join('')}
-        <button class="chip-btn" data-newpg>${iconSvg('plus')}Nouvelle page</button></div></div>`;
+      h = `<div class="section"><label>${L("Ouvrir la page", "Open page")}</label><div class="chips">${cfg.pages.map(p => `<button class="chip-btn${a.page === p.id ? ' on' : ''}" data-pg="${p.id}">${iconSvg('folder')}${esc(p.name)}</button>`).join('')}
+        <button class="chip-btn" data-newpg>${iconSvg('plus')}${L("Nouvelle page", "New page")}</button></div></div>`;
     } else if (kind === 'back') {
-      h = `<div class="hint section">Revient à la page précédente (utile dans un dossier).</div>`;
+      h = `<div class="hint section">${L("Revient à la page précédente (utile dans un dossier).", "Returns to the previous page (useful in a folder).")}</div>`;
     } else if (kind === 'widget') {
       h = `<div class="section"><label>Widget</label><div class="chips">${WIDGETS.map(([k, n]) => `<button class="chip-btn${b.widget === k ? ' on' : ''}" data-wg="${k}">${n}</button>`).join('')}</div>
-        <div class="hint">Les widgets affichent les infos du PC en direct. Le volume se règle en glissant le doigt de haut en bas, un appui coupe le son.</div></div>`;
+        <div class="hint">${L("Les widgets affichent les infos du PC en direct. Le volume se règle en glissant le doigt de haut en bas, un appui coupe le son.", "Widgets show live info from the PC. Adjust the volume by sliding your finger up and down; a tap mutes the sound.")}</div></div>`;
     }
     F.innerHTML = h;
     bindFields();
@@ -864,11 +913,11 @@ function openEditor(i) {
     });
     $$('[data-mic]', F).forEach(x => x.onclick = () => {
       a.mute = x.dataset.mic === 'toggle' ? 'toggle' : x.dataset.mic === 'true';
-      $$('[data-mic]', F).forEach(y => y.classList.toggle('on', y === x)); autoLabel('Micro'); if (iconTab === 'svg') setIcon('svg', 'mic');
+      $$('[data-mic]', F).forEach(y => y.classList.toggle('on', y === x)); autoLabel(L('Micro', "Mic")); if (iconTab === 'svg') setIcon('svg', 'mic');
     });
     $$('[data-tab]', F).forEach(x => x.onclick = () => {
       a.mode = x.dataset.tab;
-      $$('[data-tab]', F).forEach(y => y.classList.toggle('on', y === x)); autoLabel('Son tablette'); if (iconTab === 'svg') setIcon('svg', 'headphones');
+      $$('[data-tab]', F).forEach(y => y.classList.toggle('on', y === x)); autoLabel(L('Son tablette', "Tablet audio")); if (iconTab === 'svg') setIcon('svg', 'headphones');
     });
     $$('[data-sys]', F).forEach(x => x.onclick = () => {
       a.op = x.dataset.sys; $$('[data-sys]', F).forEach(y => y.classList.toggle('on', y === x));
@@ -880,15 +929,15 @@ function openEditor(i) {
       autoLabel(x.textContent); if (iconTab === 'svg') setIcon('svg', 'folder');
     });
     on('[data-newpg]', 'onclick', () => {
-      const name = prompt('Nom de la nouvelle page :', 'Nouvelle page');
+      const name = prompt(L('Nom de la nouvelle page :', "Name of the new page:"), L('Nouvelle page', "New page"));
       if (!name) return;
       const p = { id: uid(), name, buttons: [] };
-      p.buttons[cellCount() - 1] = { label: 'Retour', icon: { type: 'svg', value: 'back' }, color: '#1e293b', action: { type: 'back' } };
+      p.buttons[cellCount() - 1] = { label: L('Retour', "Back"), icon: { type: 'svg', value: 'back' }, color: '#1e293b', action: { type: 'back' } };
       cfg.pages.push(p); a.page = p.id; autoLabel(name); renderFields(); renderTabs();
     });
     $$('[data-wg]', F).forEach(x => x.onclick = () => {
       b.widget = x.dataset.wg; $$('[data-wg]', F).forEach(y => y.classList.toggle('on', y === x));
-      autoLabel(WIDGETS.find(w => w[0] === b.widget)[1].replace(' (glisser)', '').replace(' %', ''));
+      autoLabel(WIDGETS.find(w => w[0] === b.widget)[1].replace(/ \((glisser|drag)\)/, '').replace(' %', ''));
       preview();
     });
     const list = $('[data-apps]', F);
@@ -896,7 +945,7 @@ function openEditor(i) {
       const show = (q) => {
         const items = (appsCache || []).filter(x => !q || x.name.toLowerCase().includes(q.toLowerCase())).slice(0, 200);
         list.innerHTML = items.map(x => `<div class="app-item${x.target === a.target ? ' on' : ''}" data-tg="${esc(x.target)}" data-nm="${esc(x.name)}">
-          <img loading="lazy" src="/api/icon?size=64&target=${encodeURIComponent(x.target)}" alt="">${esc(x.name)}</div>`).join('') || '<div class="app-item">Aucun résultat</div>';
+          <img loading="lazy" src="/api/icon?size=64&target=${encodeURIComponent(x.target)}" alt="">${esc(x.name)}</div>`).join('') || `<div class="app-item">${L('Aucun résultat', 'No results')}</div>`;
         $$('[data-tg]', list).forEach(it => it.onclick = () => {
           a.target = it.dataset.tg; $('[data-target]', F).value = a.target;
           $$('.app-item', list).forEach(y => y.classList.toggle('on', y === it));
@@ -917,14 +966,14 @@ function openEditor(i) {
       $$('[data-ic]', P).forEach(x => x.onclick = () => { setIcon('svg', x.dataset.ic); });
     } else if (iconTab === 'emoji') {
       const quick = '🎮🎧🎵🔥⭐💬📷🎬🖥️💡🚀⚡🔒🗑️📁🌐✂️📋😀😎🤖👾🏆❤️🍕☕🎨🛠️📺🔴🟢';
-      P.innerHTML = `<input class="field" data-emo placeholder="Tape ou colle un emoji" maxlength="8" value="${b.icon?.type === 'emoji' ? esc(b.icon.value) : ''}">
+      P.innerHTML = `<input class="field" data-emo placeholder="${L("Tape ou colle un emoji", "Type or paste an emoji")}" maxlength="8" value="${b.icon?.type === 'emoji' ? esc(b.icon.value) : ''}">
         <div class="chips" style="margin-top:8px">${Array.from(quick.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)).map(x => `<button class="chip-btn" data-e="${x[0]}" style="font-size:20px;padding:6px 9px">${x[0]}</button>`).join('')}</div>`;
       $('[data-emo]', P).oninput = e => { b.icon = { type: 'emoji', value: e.target.value }; preview(); };
       $$('[data-e]', P).forEach(x => x.onclick = () => { $('[data-emo]', P).value = x.dataset.e; b.icon = { type: 'emoji', value: x.dataset.e }; preview(); });
     } else if (iconTab === 'img') {
-      P.innerHTML = `<div class="row"><label class="btn">${iconSvg('image')}Choisir une image<input type="file" accept="image/*" data-file hidden></label>
-        <div class="toggle" style="flex:1;padding:0"><span>Remplir toute la touche</span><button class="switch${b.icon?.full ? ' on' : ''}" data-full></button></div></div>
-        <div class="hint">L'image est réduite et enregistrée dans la configuration (PNG, JPG, GIF…).</div>`;
+      P.innerHTML = `<div class="row"><label class="btn">${iconSvg('image')}${L("Choisir une image", "Choose an image")}<input type="file" accept="image/*" data-file hidden></label>
+        <div class="toggle" style="flex:1;padding:0"><span>${L("Remplir toute la touche", "Fill the whole key")}</span><button class="switch${b.icon?.full ? ' on' : ''}" data-full></button></div></div>
+        <div class="hint">${L("L'image est réduite et enregistrée dans la configuration (PNG, JPG, GIF…).", "The image is resized and saved in the configuration (PNG, JPG, GIF…).")}</div>`;
       $('[data-file]', P).onchange = async e => {
         const f = e.target.files[0]; if (!f) return;
         const url = await shrinkImage(f, 256);
@@ -932,10 +981,10 @@ function openEditor(i) {
       };
       $('[data-full]', P).onclick = e => { b.icon = Object.assign({ type: 'img' }, b.icon, { full: !b.icon?.full }); e.currentTarget.classList.toggle('on', b.icon.full); preview(); };
     } else if (iconTab === 'app') {
-      P.innerHTML = `<div class="hint">Utilise automatiquement l'icône de l'application choisie (action « Appli / jeu »).</div>`;
+      P.innerHTML = `<div class="hint">${L("Utilise automatiquement l'icône de l'application choisie (action « Appli / jeu »).", "Automatically uses the icon of the chosen app (“App / game” action).")}</div>`;
       b.icon = { type: 'app' }; preview();
     } else {
-      P.innerHTML = '<div class="hint">Seul le nom sera affiché.</div>';
+      P.innerHTML = `<div class="hint">${L('Seul le nom sera affiché.', 'Only the name will be shown.')}</div>`;
       b.icon = { type: 'none' }; preview();
     }
   }
@@ -944,7 +993,7 @@ function openEditor(i) {
     kind = x.dataset.t;
     if (kind === 'widget') { b.widget = b.widget || 'cpu'; b.action = { type: 'none' }; }
     else { delete b.widget; if (b.action.type !== kind) b.action = { type: kind }; }
-    if (kind === 'back' && !b.label) { autoLabel('Retour'); setIcon('svg', 'back'); }
+    if (kind === 'back' && !b.label) { autoLabel(L('Retour', "Back")); setIcon('svg', 'back'); }
     renderFields();
   });
   $$('[data-it]', m).forEach(x => x.onclick = () => { iconTab = x.dataset.it; renderIconPanel(); });
@@ -958,17 +1007,17 @@ function openEditor(i) {
     const btns = page().buttons;
     while (btns.length <= i) btns.push(null);
     btns[i] = b;
-    saveConfig(); m._close(); render(); toast('Touche enregistrée');
+    saveConfig(); m._close(); render(); toast(L('Touche enregistrée', "Key saved"));
   };
   if (orig) {
     $('[data-del]', m).onclick = async () => {
-      if (!(await confirmBox('Supprimer cette touche ?', 'Supprimer'))) return;
+      if (!(await confirmBox(L('Supprimer cette touche ?', "Delete this key?"), L('Supprimer', "Delete")))) return;
       page().buttons[i] = null; saveConfig(); m._close(); render();
     };
     $('[data-dup]', m).onclick = () => {
       const btns = page().buttons;
       let j = 0; while (btns[j] && j < cellCount()) j++;
-      if (j >= cellCount()) { toast('Plus de place sur cette page', true); return; }
+      if (j >= cellCount()) { toast(L('Plus de place sur cette page', "No room left on this page"), true); return; }
       btns[j] = JSON.parse(JSON.stringify(orig)); saveConfig(); m._close(); render();
     };
   }
@@ -979,7 +1028,7 @@ function openEditor(i) {
 }
 
 function recordKeys(btn, input, set) {
-  btn.classList.add('rec'); btn.lastChild.textContent = 'Appuie…';
+  btn.classList.add('rec'); btn.lastChild.textContent = L('Appuie…', "Press…");
   input.focus();
   const NAMES = { Control: 'ctrl', Shift: 'shift', Alt: 'alt', AltGraph: 'altgr', Meta: 'win', ' ': 'space', Escape: 'esc', Enter: 'enter',
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Delete: 'delete', Backspace: 'backspace', Tab: 'tab',
@@ -995,7 +1044,7 @@ function recordKeys(btn, input, set) {
     input.value = parts.join('+'); set(input.value);
     stop();
   };
-  const stop = () => { window.removeEventListener('keydown', handler, true); btn.classList.remove('rec'); btn.lastChild.textContent = 'Enregistrer'; };
+  const stop = () => { window.removeEventListener('keydown', handler, true); btn.classList.remove('rec'); btn.lastChild.textContent = L('Enregistrer', 'Record'); };
   window.addEventListener('keydown', handler, true);
   setTimeout(stop, 8000);
 }
@@ -1020,37 +1069,37 @@ function shrinkImage(file, max) {
 function openSettings() {
   const s = cfg.settings;
   const m = modal(`
-    <div class="modal-head"><h2>Réglages</h2><button class="round" data-x>${iconSvg('x')}</button></div>
+    <div class="modal-head"><h2>${L("Réglages", "Settings")}</h2><button class="round" data-x>${iconSvg('x')}</button></div>
     <div class="modal-body">
       <div class="cols2">
         <div>
-          <div class="section"><label>Grille</label>
-            <div class="toggle"><span>Colonnes</span><span class="stepper"><button data-st="cols:-1">−</button><b data-v="cols">${s.cols}</b><button data-st="cols:1">+</button></span></div>
-            <div class="toggle"><span>Lignes</span><span class="stepper"><button data-st="rows:-1">−</button><b data-v="rows">${s.rows}</b><button data-st="rows:1">+</button></span></div>
+          <div class="section"><label>${L("Grille", "Grid")}</label>
+            <div class="toggle"><span>${L("Colonnes", "Columns")}</span><span class="stepper"><button data-st="cols:-1">−</button><b data-v="cols">${s.cols}</b><button data-st="cols:1">+</button></span></div>
+            <div class="toggle"><span>${L("Lignes", "Rows")}</span><span class="stepper"><button data-st="rows:-1">−</button><b data-v="rows">${s.rows}</b><button data-st="rows:1">+</button></span></div>
             <div class="hint" data-hidden></div>
           </div>
-          <div class="section"><label>Affichage</label>
-            <div class="toggle"><span>Stats du PC en haut</span><button class="switch${s.showStats ? ' on' : ''}" data-sw="showStats"></button></div>
-            <div class="toggle"><span>Noms sous les icônes</span><button class="switch${s.labels ? ' on' : ''}" data-sw="labels"></button></div>
-            <div class="toggle"><span>Vibrations</span><button class="switch${s.haptics ? ' on' : ''}" data-sw="haptics"></button></div>
-            <div class="toggle"><span>Fond coloré</span><button class="switch${s.wallpaper !== 'none' ? ' on' : ''}" data-wall></button></div>
+          <div class="section"><label>${L("Affichage", "Display")}</label>
+            <div class="toggle"><span>${L("Stats du PC en haut", "PC stats at the top")}</span><button class="switch${s.showStats ? ' on' : ''}" data-sw="showStats"></button></div>
+            <div class="toggle"><span>${L("Noms sous les icônes", "Names under icons")}</span><button class="switch${s.labels ? ' on' : ''}" data-sw="labels"></button></div>
+            <div class="toggle"><span>${L("Vibrations", "Vibration")}</span><button class="switch${s.haptics ? ' on' : ''}" data-sw="haptics"></button></div>
+            <div class="toggle"><span>${L("Fond coloré", "Colored background")}</span><button class="switch${s.wallpaper !== 'none' ? ' on' : ''}" data-wall></button></div>
           </div>
-          <div class="section"><label>Couleur d'accent</label><div class="swatches">${ACCENTS.map(c => `<button class="sw${c === s.accent ? ' on' : ''}" data-ac="${c}" style="background:${c}"></button>`).join('')}</div></div>
+          <div class="section"><label>${L("Couleur d'accent", "Accent color")}</label><div class="swatches">${ACCENTS.map(c => `<button class="sw${c === s.accent ? ' on' : ''}" data-ac="${c}" style="background:${c}"></button>`).join('')}</div></div>
         </div>
         <div>
           <div class="section"><label>Pages</label><div data-pages></div>
-            <button class="btn sm" data-addpage>${iconSvg('plus')}Ajouter une page</button></div>
-          <div class="section"><label>Sauvegarde</label><div class="chips">
-            <button class="btn sm" data-export>${iconSvg('download')}Exporter</button>
-            <label class="btn sm">${iconSvg('upload')}Importer<input type="file" accept=".json" data-import hidden></label>
-            <button class="btn sm danger" data-reset>${iconSvg('refresh')}Réinitialiser</button></div></div>
-          <div class="section"><label>Connexion</label><div class="hint" data-conn>…</div></div>
+            <button class="btn sm" data-addpage>${iconSvg('plus')}${L("Ajouter une page", "Add a page")}</button></div>
+          <div class="section"><label>${L("Sauvegarde", "Backup")}</label><div class="chips">
+            <button class="btn sm" data-export>${iconSvg('download')}${L("Exporter", "Export")}</button>
+            <label class="btn sm">${iconSvg('upload')}${L("Importer", "Import")}<input type="file" accept=".json" data-import hidden></label>
+            <button class="btn sm danger" data-reset>${iconSvg('refresh')}${L("Réinitialiser", "Reset")}</button></div></div>
+          <div class="section"><label>${L("Connexion", "Connection")}</label><div class="hint" data-conn>…</div></div>
           <div class="section"><label>Wi-Fi</label>
-            <div class="toggle"><span>Autoriser la tablette en Wi-Fi</span><button class="switch${s.wifi !== false ? ' on' : ''}" data-wifi></button></div>
+            <div class="toggle"><span>${L("Autoriser la tablette en Wi-Fi", "Allow the tablet over Wi-Fi")}</span><button class="switch${s.wifi !== false ? ' on' : ''}" data-wifi></button></div>
             <div class="hint" data-wifiinfo></div>
             ${IS_USB ? `<div class="chips" style="margin-top:10px">
-              <button class="btn sm" data-paircode>${iconSvg('wifi')}Code d'appairage</button>
-              <button class="btn sm danger" data-wifireset>${iconSvg('x')}Déconnecter les appareils</button></div>
+              <button class="btn sm" data-paircode>${iconSvg('wifi')}${L("Code d'appairage", "Pairing code")}</button>
+              <button class="btn sm danger" data-wifireset>${iconSvg('x')}${L("Déconnecter les appareils", "Disconnect devices")}</button></div>
               <div data-pin></div>` : ''}
           </div>
         </div>
@@ -1059,11 +1108,11 @@ function openSettings() {
   const refresh = () => {
     $('[data-v=cols]', m).textContent = s.cols; $('[data-v=rows]', m).textContent = s.rows;
     const hidden = cfg.pages.reduce((n, p) => n + p.buttons.slice(cellCount()).filter(Boolean).length, 0);
-    $('[data-hidden]', m).textContent = hidden ? `${hidden} touche(s) masquée(s) car hors de la grille — agrandis-la pour les revoir.` : '';
+    $('[data-hidden]', m).textContent = hidden ? L(`${hidden} touche(s) masquée(s) car hors de la grille — agrandis-la pour les revoir.`, `${hidden} key(s) hidden outside the grid: enlarge it to see them again.`) : '';
     $('[data-pages]', m).innerHTML = cfg.pages.map((p, i) => `<div class="page-row">
       <input class="field" data-pn="${i}" value="${esc(p.name)}">
-      <button class="round" data-pu="${i}" title="Monter" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>${iconSvg('arrow-left')}</button>
-      <button class="round" data-pdel="${i}" title="Supprimer" ${cfg.pages.length < 2 ? 'disabled style="opacity:.3"' : ''}>${iconSvg('trash')}</button></div>`).join('');
+      <button class="round" data-pu="${i}" title="${L("Monter", "Move up")}" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>${iconSvg('arrow-left')}</button>
+      <button class="round" data-pdel="${i}" title="${L("Supprimer", "Delete")}" ${cfg.pages.length < 2 ? 'disabled style="opacity:.3"' : ''}>${iconSvg('trash')}</button></div>`).join('');
     $$('[data-pu] svg', m).forEach(x => x.style.transform = 'rotate(90deg)');
     $$('[data-pn]', m).forEach(x => x.oninput = () => { cfg.pages[+x.dataset.pn].name = x.value; renderTabs(); saveConfig(); });
     $$('[data-pu]', m).forEach(x => x.onclick = () => {
@@ -1085,7 +1134,7 @@ function openSettings() {
   $$('[data-ac]', m).forEach(x => x.onclick = () => { s.accent = x.dataset.ac; $$('[data-ac]', m).forEach(y => y.classList.toggle('on', y === x)); applySettings(); saveConfig(); });
   $('[data-addpage]', m).onclick = () => {
     const p = { id: uid(), name: 'Page ' + (cfg.pages.length + 1), buttons: [] };
-    p.buttons[cellCount() - 1] = { label: 'Retour', icon: { type: 'svg', value: 'back' }, color: '#1e293b', action: { type: 'back' } };
+    p.buttons[cellCount() - 1] = { label: L('Retour', "Back"), icon: { type: 'svg', value: 'back' }, color: '#1e293b', action: { type: 'back' } };
     cfg.pages.push(p); saveConfig(); renderTabs(); refresh();
   };
   $('[data-export]', m).onclick = () => {
@@ -1096,14 +1145,14 @@ function openSettings() {
   $('[data-import]', m).onchange = async e => {
     try {
       const j = JSON.parse(await e.target.files[0].text());
-      if (!Array.isArray(j.pages)) throw new Error('fichier invalide');
-      cfg = j; await api('/api/config', cfg); m._close(); await loadConfig(); toast('Configuration importée');
-    } catch (err) { toast('Import impossible : ' + err.message, true); }
+      if (!Array.isArray(j.pages)) throw new Error(L('fichier invalide', "invalid file"));
+      cfg = j; await api('/api/config', cfg); m._close(); await loadConfig(); toast(L('Configuration importée', "Configuration imported"));
+    } catch (err) { toast(L('Import impossible : ', "Couldn't import: ") + err.message, true); }
   };
   $('[data-reset]', m).onclick = async () => {
-    if (!(await confirmBox('Remettre la configuration par défaut ? Tes touches actuelles seront perdues (une copie .bak est gardée sur le PC).', 'Réinitialiser'))) return;
+    if (!(await confirmBox(L('Remettre la configuration par défaut ? Tes touches actuelles seront perdues (une copie .bak est gardée sur le PC).', "Restore the default configuration? Your current keys will be lost (a .bak copy is kept on the PC)."), L('Réinitialiser', "Reset")))) return;
     const def = await api('/api/default-config').catch(() => null);
-    if (!def) { toast('Configuration par défaut introuvable', true); return; }
+    if (!def) { toast(L('Configuration par défaut introuvable', "Default configuration not found"), true); return; }
     cfg = def; await api('/api/config', cfg); m._close(); await loadConfig();
   };
   $('[data-wifi]', m).onclick = e => { s.wifi = s.wifi === false; e.currentTarget.classList.toggle('on', s.wifi !== false); saveConfig(); };
@@ -1112,22 +1161,22 @@ function openSettings() {
     try {
       const r = await api('/api/pair-code', {});
       $('[data-pin]', m).innerHTML = `<div style="margin-top:12px;padding:14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)">
-        <div class="hint" style="margin:0">Sur la tablette (non branchée), ouvre l'appli puis « Connexion Wi-Fi » et tape :</div>
+        <div class="hint" style="margin:0">${L("Sur la tablette (non branchée), ouvre l'appli puis « Connexion Wi-Fi » et tape :", 'On the tablet (unplugged), open the app, choose the Wi-Fi connection and type:')}</div>
         <div style="font-size:34px;font-weight:800;letter-spacing:.2em;margin:6px 0">${r.pin}</div>
-        <div class="hint" style="margin:0">Adresse du PC : <b>${esc(r.ips[0] || '?')}</b> · valable 5 minutes</div></div>`;
+        <div class="hint" style="margin:0">${L('Adresse du PC :', 'PC address:')} <b>${esc(r.ips[0] || '?')}</b> · ${L('valable 5 minutes', 'valid for 5 minutes')}</div></div>`;
     } catch (e) { toast(e.message, true); }
   };
   const wr = $('[data-wifireset]', m);
   if (wr) wr.onclick = async () => {
-    if (!(await confirmBox('Déconnecter toutes les tablettes appairées en Wi-Fi ? Elles devront être rebranchées en USB une fois (ou utiliser un code).', 'Déconnecter'))) return;
-    await api('/api/wifi-reset', {}).then(() => toast('Appareils Wi-Fi déconnectés')).catch(e => toast(e.message, true));
+    if (!(await confirmBox(L('Déconnecter toutes les tablettes appairées en Wi-Fi ? Elles devront être rebranchées en USB une fois (ou utiliser un code).', "Disconnect every tablet paired over Wi-Fi? They will have to be plugged in over USB once (or use a code)."), L('Déconnecter', "Disconnect")))) return;
+    await api('/api/wifi-reset', {}).then(() => toast(L('Appareils Wi-Fi déconnectés', "Wi-Fi devices disconnected"))).catch(e => toast(e.message, true));
   };
   $('[data-x]', m).onclick = () => m._close();
   api('/api/status').then(st => {
-    $('[data-wifiinfo]', m).innerHTML = st.wifi ? `Adresse du PC sur le réseau : <b>${esc((st.ips || []).join(', ') || 'aucune')}</b> (port 47800).<br>
-      La tablette s'appaire toute seule dès qu'elle est branchée une fois en USB, puis marche sans câble.` : 'Désactivé : seule la connexion USB est acceptée.';
-    $('[data-conn]', m).innerHTML = `PC : <b>${esc(st.host)}</b> · cet écran est relié en <b>${st.via === 'wifi' ? 'Wi-Fi' : 'USB / local'}</b><br>Tablette USB : ${st.adb === 'ok' ? '✅ branchée (' + esc(st.devices.join(', ')) + ')' : esc(st.adb)}<br>
-      ${IS_APP ? 'Affiché dans l’appli Android' : 'Configuration depuis le navigateur — les changements apparaissent aussi sur la tablette.'}`;
+    $('[data-wifiinfo]', m).innerHTML = st.wifi ? `${L('Adresse du PC sur le réseau :', "PC's network address:")} <b>${esc((st.ips || []).join(', ') || L('aucune', 'none'))}</b> (port 47800).<br>
+      ${L("La tablette s'appaire toute seule dès qu'elle est branchée une fois en USB, puis marche sans câble.", 'The tablet pairs by itself once it has been plugged in over USB, then works without a cable.')}` : L('Désactivé : seule la connexion USB est acceptée.', "Off: only USB connections are accepted.");
+    $('[data-conn]', m).innerHTML = `${L('PC :', 'PC:')} <b>${esc(st.host)}</b> · ${L('cet écran est relié en', 'this screen is connected over')} <b>${st.via === 'wifi' ? 'Wi-Fi' : 'USB / local'}</b><br>${L('Tablette USB :', 'USB tablet:')} ${st.adb === 'ok' ? L('✅ branchée (', '✅ connected (') + esc(st.devices.join(', ')) + ')' : esc(srv(st.adb))}<br>
+      ${IS_APP ? L('Affiché dans l’appli Android', "Shown in the Android app") : L('Configuration depuis le navigateur — les changements apparaissent aussi sur la tablette.', "Configuring from the browser: changes also appear on the tablet.")}`;
   }).catch(() => { });
 }
 
@@ -1154,4 +1203,4 @@ loadConfig().then(connect).catch(() => {
   $('#offline').hidden = false;
   setTimeout(() => (IS_APP && window.AndroidDeck.reconnect ? window.AndroidDeck.reconnect() : location.reload()), 3000);
 });
-if (new URLSearchParams(location.search).has('pc')) document.title = 'Stream Deck — configuration';
+if (new URLSearchParams(location.search).has('pc')) document.title = L('Stream Deck — configuration', "Stream Deck: configuration");
