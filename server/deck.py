@@ -59,6 +59,7 @@ ICONS = apps_mod.IconService()
 APPS_CACHE = {"t": 0, "v": None}
 CFG_LOCK = threading.Lock()
 STATE = {"adb": "inconnu", "devices": []}
+TABLETS = []  # tablettes qui affichent le deck en ce moment : "usb" ou "wifi"
 PAIR = {"pin": None, "until": 0, "tries": 0}
 
 
@@ -284,7 +285,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(json.load(f))
             if p == "/api/status":
                 return self._json({"host": socket.gethostname(), "wifi": wifi_enabled(), "ips": lan_ips(),
-                                   "via": "usb" if self._local() else "wifi", **STATE})
+                                   "via": "usb" if self._local() else "wifi",
+                                   "tablets": list(TABLETS), **STATE})
             if p == "/api/wifi-info":
                 if not self._local():
                     return self._json({"error": "interdit"}, 403)
@@ -380,6 +382,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "keep-alive")
         self.end_headers()
         self.close_connection = True
+        link = None
+        if "Android" in (self.headers.get("User-Agent") or ""):
+            link = "usb" if self._local() else "wifi"
+            TABLETS.append(link)
         try:
             snap = STATS.latest
             while True:
@@ -390,6 +396,9 @@ class Handler(BaseHTTPRequestHandler):
                 snap = STATS.wait(5)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             pass
+        finally:
+            if link:
+                TABLETS.remove(link)
 
     def _static(self, p):
         if p == "/":
@@ -424,6 +433,11 @@ def discovery():
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
+
+    def handle_error(self, request, client_address):
+        # tablette débranchée ou page fermée en plein échange : rien d'anormal
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 def main():

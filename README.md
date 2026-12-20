@@ -14,7 +14,8 @@ stays a normal tablet: the app opens and closes like any other.
 - **Two-state keys**: sound muted, mic muted, or manual toggle (the icon and color change).
 - **Tablet audio in the PC's headphones** (through [scrcpy](https://github.com/Genymobile/scrcpy), over USB).
 - Swipe to change pages.
-- Server written in 100% standard Python (no required dependencies), with a watchdog that restarts it if it stops.
+- **Small PC app in the notification area**: it runs the server, restarts it if it crashes, and quitting it stops everything.
+- Server written in 100% standard Python (no required dependencies).
 
 ## Requirements
 
@@ -31,18 +32,27 @@ the server finds them automatically.
 
 ## Installation
 
-1. Download this repository (*Code → Download ZIP*) and extract it wherever you want.
-2. Run this once:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File installer.ps1
-   ```
-   The server starts (port `47800`) and will start again with Windows. An icon named
-   **"Stream Deck - configure"** appears on the desktop.
+1. Download `StreamDeck-PC.zip` from [*Releases*](https://github.com/Drastix235/streamdeck-tablette/releases/latest)
+   and extract it wherever you want.
+2. Open `StreamDeck.exe`. Its icon appears in the notification area, behind the small arrow (^) next to the clock.
+   The app is not signed, so Windows SmartScreen may show a warning the first time.
 3. Install `StreamDeck.apk` on the tablet (e.g. `adb install StreamDeck.apk`), plug it in over USB and open the
    "Stream Deck" app. The first time, accept the USB debugging prompt on the tablet.
 
 The default keys are generic (browser, Discord, Spotify, Steam, Files…): change them with the pencil ✏️ on the
-tablet or from the desktop icon. Your configuration is saved in `config.json`.
+tablet, or by double-clicking the PC app's icon. Your configuration is saved in `config.json`.
+
+## The PC app
+
+Right-click the icon next to the clock:
+
+- **Configure keys** (or double-click the icon): opens the editor in the browser.
+- **Stop / Start the server**: the icon turns gray while the server is stopped.
+- **Start with Windows**: off by default.
+- **Quit**: closes the app and everything it started. Nothing keeps running in the background.
+
+**Updating from 1.2 or older?** Replace the `server` and `web` folders, add `StreamDeck.exe` to the
+same folder and open it: it removes the old watchdog, its scheduled task and its startup shortcut.
 
 ## Wi-Fi
 
@@ -67,10 +77,19 @@ tablet or from the desktop icon. Your configuration is saved in `config.json`.
 ```
 server/   Python server: deck.py (HTTP + stats stream), stats.py, actions.py (keyboard, apps, volume…),
           apps.py (Start menu apps + icons), media.ps1 (now playing), tabaudio.py (scrcpy),
-          watchdog.pyw (watchdog), default_config.json and default_config_en.json (default keys in French and English,
+          default_config.json and default_config_en.json (default keys in French and English,
           picked from the Windows language)
+pc/       Windows app (C#): StreamDeck.cs + build.ps1
 web/      interface (HTML/CSS/JS, no framework), served to both the tablet and the PC's browser
 android/  Android app (full-screen WebView): Java sources + build.sh (no Gradle)
+```
+
+## Building the PC app
+
+`pc/build.ps1` uses the C# compiler that ships with Windows, so there is nothing to install:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pc\build.ps1
 ```
 
 ## Building the Android app
@@ -97,6 +116,6 @@ A local signing key (`android/deck.keystore`) is created on the first build; it 
 ## Troubleshooting
 
 - **Stuck on "Connecting to PC…"**: check the cable and USB debugging, or that both are on the same
-  Wi-Fi; is the server running? (restart it with the desktop icon). Logs: `deck.log`, `watchdog.log`, `deck-crash.log`.
+  Wi-Fi; is the server running? (check the icon next to the clock). Logs: `deck.log`, `deck-crash.log`.
 - **A shortcut doesn't work** in an app running as administrator: Windows blocks simulated keys sent to those windows.
 - **Tablet audio**: see `tabaudio.log`; scrcpy must be present and the tablet connected over USB.

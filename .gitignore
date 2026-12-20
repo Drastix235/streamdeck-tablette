@@ -20,3 +20,6 @@ __pycache__/
 /scrcpy/
 /platform-tools/
 /LISEZMOI.md
+# appli PC compilée (voir Releases)
+/StreamDeck.exe
+/StreamDeck-PC.zip
